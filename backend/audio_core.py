@@ -1577,7 +1577,25 @@ def get_tags(filepath: str) -> dict:
                     tags["duration"] = real_dur
                     net_kbps = max(1, int(round((audio_bytes * 8) / (real_dur * 1000.0))))
                     tags["bitrate"] = net_kbps
-            is_vbr = "VBR" in str(getattr(getattr(raw, "info", None), "bitrate_mode", "") or "").upper()
+            info_obj = getattr(raw, "info", None)
+            mode_str = str(getattr(info_obj, "bitrate_mode", "") or "").upper()
+            ext_low = os.path.splitext(filepath)[1].lower()
+            is_vbr = ("VBR" in mode_str) or ("ABR" in mode_str)
+            if not is_vbr and ext_low in (".ogg", ".opus"):
+                is_vbr = True
+            elif not is_vbr and ext_low in (".m4a", ".mp4", ".aac"):
+                codec_str = str(getattr(info_obj, "codec", "") or "").upper()
+                if "VBR" in codec_str:
+                    is_vbr = True
+                elif (tags.get("duration") or 0.0) > 1.0 and (tags.get("bitrate") or 0) > 0:
+                    try:
+                        st_sz = os.path.getsize(filepath)
+                        avg_kbps = int(round((st_sz * 8.0) / (float(tags["duration"]) * 1000.0)))
+                        if abs(avg_kbps - int(tags["bitrate"])) >= 12:
+                            is_vbr = True
+                    except OSError:
+                        pass
+            tags["is_vbr"] = is_vbr
             if tags["bitrate"] <= 0:
                 tags["bitrate"] = net_kbps
             elif is_vbr and net_kbps > tags["bitrate"]:
@@ -2301,7 +2319,8 @@ def organize_track_file(filepath: str, base_music_dir: str, force_title_case: bo
     t_num = int(t_dig) if t_dig else 0
     t_fmt = f"{t_num:02d}" if t_num > 0 else ""
     d_dig = "".join(filter(str.isdigit, str(tags.get("disc") or "").split("/")[0]))
-    if t_fmt and d_dig and int(d_dig) > 0 and tags.get("multi_disc"):
+    has_real_multi = bool(tags.get("multi_disc")) and album_dir_has_multiple_discs(os.path.dirname(filepath))
+    if t_fmt and d_dig and int(d_dig) > 0 and has_real_multi:
         t_fmt = f"{int(d_dig)}-{t_fmt}"
     old_dir = os.path.dirname(filepath)
     old_stem, ext = os.path.splitext(os.path.basename(filepath))
@@ -2555,6 +2574,37 @@ def split_and_normalize_artists(artist: str, title: str = "") -> tuple[str, list
     return norm_display, artists_out
 
 
+def album_dir_has_multiple_discs(album_dir: str) -> bool:
+    if not album_dir or not os.path.isdir(album_dir):
+        return False
+    if _DISC_FOLDER_RE.match(os.path.basename(album_dir)):
+        return True
+    discs_found: set[int] = set()
+    try:
+        entries = os.listdir(album_dir)
+    except OSError:
+        return False
+    for fn in entries:
+        sub = os.path.join(album_dir, fn)
+        if os.path.isdir(sub) and _DISC_FOLDER_RE.match(fn):
+            return True
+        if os.path.splitext(fn)[1].lower() not in AUDIO_EXTS:
+            continue
+        m_pref = re.match(r"^([1-9])-\d{2}\s*-", fn)
+        if m_pref:
+            discs_found.add(int(m_pref.group(1)))
+        try:
+            t = _read_audio_text_tags(sub)
+            d_raw = "".join(filter(str.isdigit, str(t.get("disc") or "").split("/")[0]))
+            if d_raw and int(d_raw) > 0:
+                discs_found.add(int(d_raw))
+        except Exception:
+            pass
+        if len(discs_found) >= 2:
+            return True
+    return False
+
+
 def detect_disc_and_track(filepath: str, cur_track: str, cur_disc: str = "") -> tuple[str, str, bool]:
     """Déduit (disc_number, track_number, is_multi_disc) depuis le dossier CD1/Disc 2 ou les pistes 101/201."""
     raw_disc_str = str(cur_disc or "").strip()
@@ -2563,15 +2613,16 @@ def detect_disc_and_track(filepath: str, cur_track: str, cur_disc: str = "") -> 
     total_disc_digits = "".join(filter(str.isdigit, disc_parts[1])) if len(disc_parts) > 1 else ""
 
     eff_disc = str(int(disc_digits)) if (disc_digits and int(disc_digits) > 0) else ""
-    is_multi = bool((eff_disc and int(eff_disc) > 1) or (total_disc_digits and int(total_disc_digits) > 1))
-
-    parent_name = os.path.basename(os.path.dirname(filepath)) if filepath else ""
+    parent_dir = os.path.dirname(filepath) if filepath else ""
+    parent_name = os.path.basename(parent_dir)
     m_dir = _DISC_FOLDER_RE.match(parent_name)
+    is_multi = bool(m_dir or (parent_dir and album_dir_has_multiple_discs(parent_dir)))
     if m_dir:
         folder_disc = str(int(m_dir.group(1)))
         if not eff_disc:
             eff_disc = folder_disc
-        is_multi = True
+    elif not is_multi and eff_disc and int(eff_disc) > 1:
+        eff_disc = ""
 
     tr_digits = "".join(filter(str.isdigit, str(cur_track or "").split("/")[0]))
     eff_track = str(int(tr_digits)) if (tr_digits and int(tr_digits) > 0) else ""
@@ -2732,6 +2783,11 @@ def enrich_jellyfin_tags(filepath: str, force_compilation: bool | None = None) -
             if eff_dsc and cur_dsc.split("/")[0].strip() != eff_dsc:
                 audio["discnumber"] = [eff_dsc]
                 changed = True
+            elif not eff_dsc and not is_multi and cur_dsc:
+                d0 = "".join(filter(str.isdigit, cur_dsc.split("/")[0]))
+                if d0 and int(d0) > 1 and "discnumber" in audio:
+                    del audio["discnumber"]
+                    changed = True
             if len(art_list) > 1 and list(audio.get("artists") or []) != art_list:
                 audio["artists"] = art_list
                 changed = True
@@ -4409,13 +4465,137 @@ def compute_file_sha256(filepath: str) -> str:
     return h.hexdigest()
 
 
+def _detect_and_fix_real_audio_container(src_file: str) -> str:
+    """Détecte le vrai conteneur/codec via ffprobe et corrige l'extension sans perte si le fichier a été mal nommé."""
+    try:
+        probe = subprocess.run(
+            [
+                "ffprobe", "-v", "error",
+                "-select_streams", "a:0",
+                "-show_entries", "format=format_name:stream=codec_name",
+                "-of", "json",
+                src_file,
+            ],
+            capture_output=True,
+            text=True,
+            timeout=20,
+        )
+        if probe.returncode != 0 or not probe.stdout:
+            return src_file
+        info = json.loads(probe.stdout)
+        fmt_names = {x.strip().lower() for x in (info.get("format", {}).get("format_name") or "").split(",") if x.strip()}
+        streams = info.get("streams") or []
+        codec = (streams[0].get("codec_name") or "").strip().lower() if streams else ""
+
+        real_ext = None
+        if "ogg" in fmt_names:
+            real_ext = "opus" if codec == "opus" else "ogg"
+        elif "flac" in fmt_names or codec == "flac":
+            real_ext = "flac"
+        elif "wav" in fmt_names or codec.startswith("pcm_"):
+            real_ext = "wav"
+        elif any(k in fmt_names for k in ("m4a", "mp4", "mov", "3gp", "aac")) or codec in ("aac", "alac"):
+            real_ext = "m4a"
+        elif "mp3" in fmt_names or codec == "mp3":
+            real_ext = "mp3"
+        elif "asf" in fmt_names or codec.startswith("wmav"):
+            real_ext = "wma"
+        elif ("matroska" in fmt_names or "webm" in fmt_names) and codec in ("opus", "vorbis"):
+            # Remux sans perte WebM/Matroska -> .opus ou .ogg
+            target_ext = "opus" if codec == "opus" else "ogg"
+            remuxed = f"{os.path.splitext(src_file)[0]}.{target_ext}"
+            if remuxed == src_file:
+                remuxed = f"{src_file}.{target_ext}"
+            rm = subprocess.run(
+                ["ffmpeg", "-y", "-v", "error", "-i", src_file, "-vn", "-c:a", "copy", remuxed],
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
+            if rm.returncode == 0 and os.path.isfile(remuxed) and os.path.getsize(remuxed) > 0:
+                if remuxed != src_file:
+                    try:
+                        os.remove(src_file)
+                    except OSError:
+                        pass
+                return remuxed
+
+        if real_ext:
+            cur_ext = os.path.splitext(src_file)[1].lstrip(".").lower()
+            if cur_ext != real_ext:
+                fixed_path = f"{os.path.splitext(src_file)[0]}.{real_ext}"
+                if os.path.exists(fixed_path) and os.path.abspath(fixed_path) != os.path.abspath(src_file):
+                    fixed_path = f"{os.path.splitext(src_file)[0]}_fixed.{real_ext}"
+                shutil.move(src_file, fixed_path)
+                return fixed_path
+    except Exception:
+        pass
+    return src_file
+
+
+def _repair_mp3_xing_header_if_needed(filepath: str, mutagen_duration: float) -> float:
+    """Vérifie si la durée mutagen d'un MP3 diverge de ffprobe (en-tête VBR Xing absent/corrompu) et remuxe sans perte (-c:a copy)."""
+    if not filepath.lower().endswith(".mp3"):
+        return mutagen_duration
+    try:
+        probe = subprocess.run(
+            ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", filepath],
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+        real_dur = float((probe.stdout or "").strip() or 0.0)
+        if real_dur > 0.0 and abs(real_dur - (mutagen_duration or 0.0)) > 2.0:
+            tmp_fix = f"{filepath}.xingfix.mp3"
+            rm = subprocess.run(
+                ["ffmpeg", "-y", "-v", "error", "-i", filepath, "-c", "copy", "-write_xing", "1", tmp_fix],
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            if rm.returncode == 0 and os.path.isfile(tmp_fix) and os.path.getsize(tmp_fix) > 0:
+                shutil.move(tmp_fix, filepath)
+                return real_dur
+            if os.path.exists(tmp_fix):
+                os.remove(tmp_fix)
+    except Exception:
+        pass
+    return mutagen_duration
+
+
 def copy_import_file(src_file: str, dest_base_dir: str) -> str:
     """Copie depuis le dossier source vers Jellyfin en normalisant l'arborescence."""
     if not os.path.isfile(src_file) or os.path.getsize(src_file) <= 0:
         raise ValueError("Fichier source vide (0 octet)")
-    tags = get_tags(src_file)
+    src_file = _detect_and_fix_real_audio_container(src_file)
+    try:
+        tags = get_tags(src_file)
+    except Exception:
+        tags = {}
+    if (tags.get("duration") or 0.0) <= 0.0:
+        # Tentative de réparation automatique via ffmpeg (en-tête MP3 corrompu ou mauvais conteneur)
+        repaired_tmp = f"{src_file}.repaired.mp3"
+        try:
+            res_ff = subprocess.run(
+                ["ffmpeg", "-y", "-v", "error", "-err_detect", "ignore_err", "-i", src_file, "-vn", "-c:a", "libmp3lame", "-b:a", "320k", repaired_tmp],
+                capture_output=True,
+                text=True,
+                timeout=120,
+            )
+            if res_ff.returncode == 0 and os.path.isfile(repaired_tmp) and os.path.getsize(repaired_tmp) > 0:
+                shutil.move(repaired_tmp, src_file)
+                tags = get_tags(src_file)
+        except Exception:
+            pass
+        finally:
+            if os.path.exists(repaired_tmp):
+                try:
+                    os.remove(repaired_tmp)
+                except OSError:
+                    pass
     if (tags.get("duration") or 0.0) <= 0.0:
         raise ValueError("Fichier audio illisible ou corrompu (durée 0:00)")
+    tags["duration"] = _repair_mp3_xing_header_if_needed(src_file, float(tags.get("duration") or 0.0))
     raw_album = normalize_album_name(tags["album"])
     raw_artist = normalize_artist_name(tags["artist"])
     raw_album_artist = normalize_artist_name(tags["album_artist"])

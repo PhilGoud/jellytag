@@ -13,6 +13,7 @@
     <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
     <link rel="apple-touch-icon" sizes="180x180" href="/icon-180.png">
     <link rel="stylesheet" href="/static/styles.css?v=50">
+    <script src="/static/i18n.js?v=09"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
     <style>
         html, body {
@@ -162,7 +163,7 @@
                 <p id="login-error" class="text-xs text-red-400 hidden">Identifiants invalides.</p>
                 <button type="submit" id="login-submit-btn"
                     class="w-full py-3 sm:py-2.5 px-4 bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white font-medium text-base sm:text-sm rounded-xl transition flex items-center justify-center gap-2">
-                    <i data-lucide="log-in" class="w-4 h-4"></i> Se connecter
+                    <i data-lucide="log-in" class="w-4 h-4"></i> <span>Se connecter</span>
                 </button>
             </form>
         </div>
@@ -183,17 +184,21 @@
                 <!-- Navigation Desktop -->
                 <nav class="hidden sm:flex items-center gap-6 text-sm font-medium">
                     <button onclick="switchTab('library')" id="nav-library" class="nav-btn text-blue-400 flex items-center gap-2 transition">
-                        <i data-lucide="library" class="w-4 h-4"></i> Bibliothèque
+                        <i data-lucide="library" class="w-4 h-4"></i> <span>Bibliothèque</span>
                     </button>
                     <button onclick="switchTab('scan')" id="nav-scan" class="nav-btn text-slate-400 hover:text-white flex items-center gap-2 transition">
-                        <i data-lucide="folder-sync" class="w-4 h-4"></i> Fichiers
+                        <i data-lucide="folder-sync" class="w-4 h-4"></i> <span>Fichiers</span>
                     </button>
                     <button onclick="switchTab('tools')" id="nav-tools" class="nav-btn text-slate-400 hover:text-white flex items-center gap-2 transition">
-                        <i data-lucide="git-compare" class="w-4 h-4"></i> Outils
+                        <i data-lucide="git-compare" class="w-4 h-4"></i> <span>Outils</span>
                     </button>
                 </nav>
 
                 <div class="flex items-center gap-2">
+                    <button type="button" id="lang-toggle-btn" onclick="toggleJellytagLanguage()" title="Switch language"
+                        class="px-2 py-1 rounded-lg bg-slate-800/80 hover:bg-slate-700 border border-slate-700/80 text-[11px] font-mono font-semibold text-slate-200 transition">
+                        FR
+                    </button>
                     <button onclick="logout()" title="Déconnexion"
                         class="px-2.5 py-1.5 rounded-lg bg-red-500/10 sm:bg-transparent border border-red-500/20 sm:border-0 text-red-400 hover:text-red-300 flex items-center gap-1.5 text-xs sm:text-sm font-medium transition">
                         <i data-lucide="log-out" class="w-4 h-4"></i>
@@ -607,6 +612,61 @@
                     </div>
                 </div>
 
+
+                <!-- CADRE UPLOAD DIRECT (AUDIO OU ARCHIVE ZIP VERS BIBLIOTHÈQUE CIBLE) -->
+                <div class="card-panel rounded-2xl p-4 sm:p-6 shadow-xl space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-center text-emerald-400 shrink-0">
+                                <i data-lucide="upload" class="w-4 h-4"></i>
+                            </div>
+                            <div>
+                                <h3 class="text-xs sm:text-sm font-semibold text-white">Envoyer des fichiers audio ou une archive ZIP</h3>
+                                <p class="text-[11px] text-slate-400">Importation directe depuis ton appareil (.mp3, .flac, .m4a, .ogg, .wav, .zip) avec classement automatique</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col sm:flex-row gap-2.5 items-stretch">
+                        <label id="upload-dropzone"
+                            ondragover="event.preventDefault(); this.classList.add('border-emerald-500','bg-emerald-500/5');"
+                            ondragleave="this.classList.remove('border-emerald-500','bg-emerald-500/5');"
+                            ondrop="handleDirectUploadDrop(event)"
+                            class="flex-1 min-w-0 px-3.5 py-2.5 sm:py-2 rounded-xl bg-[#0b1120] border border-dashed border-slate-700 hover:border-emerald-500/70 text-xs text-slate-300 cursor-pointer flex items-center justify-between gap-2 transition">
+                            <span class="flex items-center gap-2 min-w-0 truncate">
+                                <i data-lucide="file-archive" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+                                <span id="upload-files-label" class="truncate">Cliquer ou déposer des fichiers audio / .zip...</span>
+                            </span>
+                            <span id="upload-files-badge" class="hidden px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-mono text-[10px] shrink-0"></span>
+                            <input type="file" id="direct-upload-input" multiple
+                                accept=".mp3,.flac,.m4a,.ogg,.wav,.opus,.aac,.wma,.zip,audio/*,application/zip"
+                                onchange="onDirectUploadFilesSelected(this.files)"
+                                class="hidden">
+                        </label>
+
+                        <select id="upload-target-library" title="Bibliothèque cible"
+                            class="w-full sm:w-48 py-2.5 sm:py-2 px-3 text-xs rounded-xl bg-[#0b1120] border border-slate-700 text-slate-200 focus:outline-none focus:border-emerald-500 shrink-0">
+                            <option value="">Bibliothèque par défaut</option>
+                        </select>
+
+                        <button type="button" id="btn-direct-upload" onclick="submitDirectUpload()"
+                            class="w-full sm:w-auto py-2.5 px-4 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white text-xs sm:text-sm font-semibold rounded-xl flex items-center justify-center gap-2 shrink-0 transition">
+                            <i data-lucide="upload-cloud" class="w-4 h-4"></i>
+                            <span id="btn-direct-upload-label">Envoyer</span>
+                        </button>
+                    </div>
+
+                    <div id="direct-upload-progress-wrap" class="hidden space-y-1.5">
+                        <div class="flex items-center justify-between text-[11px] text-slate-400">
+                            <span id="direct-upload-status">Envoi en cours...</span>
+                            <span id="direct-upload-pct" class="font-mono text-emerald-400">0%</span>
+                        </div>
+                        <div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                            <div id="direct-upload-bar" class="h-full bg-emerald-500 transition-all duration-150" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- CADRE TÉLÉCHARGEMENT DIRECT (RECHERCHE TEXTE, PISTE OU PLAYLIST YT / YT MUSIC) -->
                 <div class="card-panel rounded-2xl p-4 sm:p-6 shadow-xl space-y-4">
                     <div class="flex flex-wrap items-center justify-between gap-2">
@@ -714,6 +774,12 @@
                                 <i data-lucide="download-cloud" class="w-3.5 h-3.5 text-cyan-400"></i>
                                 <span>YouTube Music</span>
                                 <span id="history-count-direct" class="px-1.5 py-0.5 rounded-md bg-slate-800 text-[10px] font-mono text-slate-200">0</span>
+                            </button>
+                            <button type="button" id="hist-filter-upload" onclick="setImportHistoryFilter('upload')"
+                                class="px-3 py-1.5 rounded-xl bg-[#0b1120] hover:border-emerald-500/40 border border-slate-700 text-slate-300 text-xs font-medium flex items-center gap-1.5 transition">
+                                <i data-lucide="upload" class="w-3.5 h-3.5 text-emerald-400"></i>
+                                <span>Upload</span>
+                                <span id="history-count-upload" class="px-1.5 py-0.5 rounded-md bg-slate-800 text-[10px] font-mono text-slate-200">0</span>
                             </button>
                             <button type="button" id="hist-filter-error" onclick="setImportHistoryFilter('error')"
                                 class="hidden px-3 py-1.5 rounded-xl bg-[#0b1120] hover:border-rose-500/40 border border-rose-500/30 text-rose-300 text-xs font-medium flex items-center gap-1.5 transition">

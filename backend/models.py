@@ -36,6 +36,7 @@ class TrackCache(Base):
     genre = Column(String, default="")
 
     bitrate = Column(Integer, default=0)
+    is_vbr = Column(Boolean, default=False)
     duration = Column(Float, default=0.0)
     file_size = Column(BigInteger, default=0)
     last_modified = Column(DateTime, default=datetime.utcnow)
@@ -73,9 +74,10 @@ class TrackCache(Base):
             br = int(round((float(self.file_size) * 8.0) / (float(self.duration) * 1000.0)))
         if br <= 0:
             return "low"
+        eff_br = int(round(br * 1.15)) if bool(getattr(self, "is_vbr", False)) else br
         if fmt in ("AAC", "OPUS", "OGG"):
-            return "low" if br < 96 else ("medium" if br < 160 else "high")
-        return "low" if br < 128 else ("medium" if br < 192 else "high")
+            return "low" if eff_br < 96 else ("medium" if eff_br < 160 else "high")
+        return "low" if eff_br < 128 else ("medium" if eff_br < 192 else "high")
 
     @property
     def cover_min_dim(self) -> int:

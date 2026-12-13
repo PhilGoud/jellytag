@@ -2,7 +2,7 @@ import os
 from datetime import datetime, timedelta
 from typing import Optional
 import requests
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from .. import database, models
@@ -1066,7 +1066,7 @@ def get_import_history(
     q = db.query(models.ImportHistory).filter(models.ImportHistory.created_at >= cutoff)
     if source_type == "error":
         q = q.filter(models.ImportHistory.status == "error")
-    elif source_type in ("import", "scan", "direct"):
+    elif source_type in ("import", "scan", "direct", "upload"):
         q = q.filter(models.ImportHistory.source_type == source_type)
     safe_limit = max(1, min(2000, limit))
     items = q.order_by(models.ImportHistory.created_at.desc(), models.ImportHistory.id.desc()).limit(safe_limit).all()
@@ -1141,7 +1141,7 @@ def purge_import_history(
     q = db.query(models.ImportHistory)
     if source_type == "error":
         q = q.filter(models.ImportHistory.status == "error")
-    elif source_type in ("import", "scan", "direct"):
+    elif source_type in ("import", "scan", "direct", "upload"):
         q = q.filter(models.ImportHistory.source_type == source_type)
     deleted_count = q.delete(synchronize_session=False)
     db.commit()
@@ -1278,16 +1278,39 @@ def run_scan_job(force_rebuild: bool = False, organize: bool = True, imported_ma
             db.commit()
             bump_atlas_epoch(db)
 
+        is_targeted_import_scan = bool(imported_map) and not force_rebuild and library_id is None
         audio_files, file_lib_map = [], {}
-        for li in target_libs:
-            if os.path.isdir(li["path"]):
-                for root, dirs, files in os.walk(li["path"]):
-                    dirs[:] = [d for d in dirs if not d.startswith(".")]
-                    for f in files:
-                        if f.lower().endswith((".mp3", ".flac", ".m4a", ".ogg", ".wav")):
-                            ff = os.path.join(root, f)
-                            audio_files.append(ff)
-                            file_lib_map[ff] = li
+        if is_targeted_import_scan:
+            sorted_libs = sorted(
+                [li for li in all_libs_snap if li.get("path")],
+                key=lambda x: len(os.path.abspath(x["path"])),
+                reverse=True,
+            )
+            default_lib = next((li for li in all_libs_snap if li.get("is_default")), all_libs_snap[0] if all_libs_snap else None)
+            for imp_fp in list(imported_map.keys()):
+                if os.path.isfile(imp_fp):
+                    audio_files.append(imp_fp)
+                    imp_abs = os.path.abspath(imp_fp)
+                    matched_li = next(
+                        (
+                            li for li in sorted_libs
+                            if imp_abs == os.path.abspath(li["path"]).rstrip(os.sep)
+                            or imp_abs.startswith(os.path.abspath(li["path"]).rstrip(os.sep) + os.sep)
+                        ),
+                        default_lib,
+                    )
+                    if matched_li:
+                        file_lib_map[imp_fp] = matched_li
+        else:
+            for li in target_libs:
+                if os.path.isdir(li["path"]):
+                    for root, dirs, files in os.walk(li["path"]):
+                        dirs[:] = [d for d in dirs if not d.startswith(".")]
+                        for f in files:
+                            if f.lower().endswith((".mp3", ".flac", ".m4a", ".ogg", ".wav", ".opus", ".aac", ".wma")):
+                                ff = os.path.join(root, f)
+                                audio_files.append(ff)
+                                file_lib_map[ff] = li
 
         total_audio = len(audio_files)
         st_scan["total"] = total_audio
@@ -1593,6 +1616,7 @@ def run_scan_job(force_rebuild: bool = False, organize: bool = True, imported_ma
                 track.year = tags["year"]
                 track.genre = tags["genre"]
                 track.bitrate = tags["bitrate"]
+                track.is_vbr = bool(tags.get("is_vbr"))
                 track.duration = tags["duration"]
                 try:
                     track.file_size = os.path.getsize(filepath) if os.path.exists(filepath) else 0
@@ -1624,11 +1648,18 @@ def run_scan_job(force_rebuild: bool = False, organize: bool = True, imported_ma
                 scan_mutated_db = True
                 db.flush()
 
-                if imp_meta or is_new_track:
+                _was_known_before_rebuild = force_rebuild and (
+                    _norm_path_key(filepath) in known_paths_lower_before_scan
+                    or _norm_path_key(orig_filepath) in known_paths_lower_before_scan
+                )
+                _should_log_history = bool(imp_meta) or (
+                    is_new_track and not _was_known_before_rebuild and imported_map is None
+                )
+                if _should_log_history:
                     scan_mutated_history = True
                     db.add(models.ImportHistory(
                         track_id=track.id,
-                        source_type="import" if imp_meta else "scan",
+                        source_type=("upload" if (imp_meta and imp_meta.get("mode") == "upload") else ("import" if imp_meta else "scan")),
                         import_mode=imp_meta.get("mode", "") if imp_meta else "",
                         source_path=imp_meta.get("source_path", "") if imp_meta else "",
                         filepath=filepath,
@@ -1676,19 +1707,25 @@ def run_scan_job(force_rebuild: bool = False, organize: bool = True, imported_ma
 
         existing_paths_norm = {_norm_path_key(p) for p in existing_paths}
         active_tracks = []
-        for cached in db.query(models.TrackCache).all():
-            c_abs = os.path.abspath(cached.filepath or "")
-            in_scope = any(c_abs == r or c_abs.startswith(r + os.sep) for r in target_roots_abs) if library_id else True
-            if not in_scope:
-                continue
-            if cached.filepath not in existing_paths and _norm_path_key(cached.filepath) not in existing_paths_norm:
-                if cached.filepath:
-                    jellyfin_deleted_paths.add(cached.filepath)
-                db.query(models.TrackFingerprint).filter_by(track_id=cached.id).delete()
-                db.delete(cached)
-                scan_mutated_db = True
-            else:
-                active_tracks.append(cached)
+        if is_targeted_import_scan:
+            touched_dirs_norm = {_norm_path_key(os.path.dirname(p)) for p in existing_paths if p}
+            for cached in db.query(models.TrackCache).all():
+                if cached.filepath and _norm_path_key(os.path.dirname(cached.filepath)) in touched_dirs_norm:
+                    active_tracks.append(cached)
+        else:
+            for cached in db.query(models.TrackCache).all():
+                c_abs = os.path.abspath(cached.filepath or "")
+                in_scope = any(c_abs == r or c_abs.startswith(r + os.sep) for r in target_roots_abs) if library_id else True
+                if not in_scope:
+                    continue
+                if cached.filepath not in existing_paths and _norm_path_key(cached.filepath) not in existing_paths_norm:
+                    if cached.filepath:
+                        jellyfin_deleted_paths.add(cached.filepath)
+                    db.query(models.TrackFingerprint).filter_by(track_id=cached.id).delete()
+                    db.delete(cached)
+                    scan_mutated_db = True
+                else:
+                    active_tracks.append(cached)
 
         tracks_by_dir: dict[str, list[models.TrackCache]] = {}
         for t in active_tracks:
@@ -2045,6 +2082,166 @@ def run_import_job(source_paths: list[str], trigger_mode: str = "manual"):
                         db_rem.close()
         finally:
             app_state.TASK_STATUS["import"]["running"] = False
+
+
+
+
+def _run_uploaded_files_job(staging_dir: str, uploaded_files: list[str], dest_root_dir: str):
+    import shutil
+    if app_state.TASK_STATUS["import"]["running"]:
+        shutil.rmtree(staging_dir, ignore_errors=True)
+        return
+    app_state.TASK_STATUS["import"] = {
+        "running": True,
+        "progress": 0,
+        "total": len(uploaded_files),
+        "current_file": "Préparation des fichiers envoyés...",
+        "errors": [],
+    }
+    imported_count = 0
+    imported_map: dict[str, dict] = {}
+    import_errors: list[str] = []
+    try:
+        for idx, fpath in enumerate(uploaded_files):
+            app_state.TASK_STATUS["import"]["progress"] = idx
+            app_state.TASK_STATUS["import"]["current_file"] = os.path.basename(fpath)
+            try:
+                dest_path = audio_core.copy_import_file(fpath, dest_root_dir)
+                dest_abs = os.path.abspath(dest_path)
+                imported_map[dest_abs] = {"source_path": fpath, "mode": "upload"}
+                imported_count += 1
+            except Exception as e:
+                err_msg = f"{os.path.basename(fpath)}: {e}"
+                import_errors.append(err_msg)
+                app_state.TASK_STATUS["import"]["errors"] = import_errors[-10:]
+                record_failed_history_entry(
+                    filepath=fpath,
+                    source_type="upload",
+                    import_mode="upload",
+                    error_detail=str(e),
+                )
+                app_state.bump_history_version()
+        app_state.TASK_STATUS["import"]["progress"] = len(uploaded_files)
+        if imported_count > 0:
+            run_scan_job(False, imported_map=imported_map)
+            if imported_map:
+                db_rem = database.SessionLocal()
+                try:
+                    for dest_abs, meta in imported_map.items():
+                        db_rem.add(models.ImportHistory(
+                            filepath=dest_abs,
+                            source_type="upload",
+                            import_mode=meta.get("mode", "upload"),
+                            title=os.path.splitext(os.path.basename(dest_abs))[0],
+                        ))
+                    db_rem.commit()
+                    app_state.bump_history_version()
+                    purge_expired_import_history(db_rem)
+                finally:
+                    db_rem.close()
+    finally:
+        app_state.TASK_STATUS["import"]["running"] = False
+        shutil.rmtree(staging_dir, ignore_errors=True)
+
+
+@router.post("/import/upload")
+async def upload_audio_or_zip(
+    background_tasks: BackgroundTasks,
+    files: list[UploadFile] = File(...),
+    target_library_id: Optional[str] = Form(None),
+    user=Depends(app_state.verify_token),
+    db: Session = Depends(database.get_db),
+):
+    import shutil
+    import tempfile
+    import zipfile
+
+    if app_state.TASK_STATUS["import"]["running"] or app_state.TASK_STATUS["scan"]["running"]:
+        raise HTTPException(status_code=409, detail="Une importation ou un scan est déjà en cours.")
+
+    if not files:
+        raise HTTPException(status_code=400, detail="Aucun fichier sélectionné.")
+
+    lib_id_int: Optional[int] = None
+    if target_library_id and str(target_library_id).strip().isdigit():
+        lib_id_int = int(str(target_library_id).strip())
+
+    dest_root_dir = ""
+    if lib_id_int is not None:
+        lib_row = db.query(models.MusicLibrary).filter_by(id=lib_id_int).first()
+        if lib_row and lib_row.path:
+            dest_root_dir = lib_row.path
+    if not dest_root_dir:
+        def_lib = db.query(models.MusicLibrary).filter_by(is_default=True).first()
+        if def_lib and def_lib.path:
+            dest_root_dir = def_lib.path
+    if not dest_root_dir:
+        dest_root_dir = app_state.get_music_dir()
+
+    if not dest_root_dir or not os.path.isdir(dest_root_dir):
+        raise HTTPException(status_code=400, detail="Dossier de bibliothèque cible introuvable.")
+
+    allowed_audio = set(getattr(audio_core, "SUPPORTED_EXTENSIONS", (".mp3", ".flac", ".m4a", ".ogg", ".wav", ".opus", ".aac", ".wma")))
+    allowed_audio = {ext.lower() if ext.startswith(".") else f".{ext.lower()}" for ext in allowed_audio}
+
+    staging_dir = tempfile.mkdtemp(prefix="jellytag_upload_")
+    extracted_audio: list[str] = []
+
+    try:
+        for idx, up in enumerate(files):
+            raw_name = os.path.basename(up.filename or f"upload_{idx}")
+            ext = os.path.splitext(raw_name)[1].lower()
+            saved_path = os.path.join(staging_dir, f"{idx:03d}_{raw_name}")
+            with open(saved_path, "wb") as out_f:
+                shutil.copyfileobj(up.file, out_f)
+
+            if ext == ".zip":
+                if not zipfile.is_zipfile(saved_path):
+                    raise HTTPException(status_code=400, detail=f"Archive ZIP invalide : {raw_name}")
+                extract_sub = os.path.join(staging_dir, f"unzipped_{idx:03d}")
+                os.makedirs(extract_sub, exist_ok=True)
+                with zipfile.ZipFile(saved_path, "r") as zf:
+                    for member in zf.infolist():
+                        if member.is_dir():
+                            continue
+                        m_name = member.filename.replace("\\", "/")
+                        if m_name.startswith("__MACOSX/") or os.path.basename(m_name).startswith("._"):
+                            continue
+                        target_m = os.path.abspath(os.path.join(extract_sub, m_name))
+                        if not target_m.startswith(os.path.abspath(extract_sub) + os.sep):
+                            continue
+                        m_ext = os.path.splitext(target_m)[1].lower()
+                        if m_ext in allowed_audio:
+                            os.makedirs(os.path.dirname(target_m), exist_ok=True)
+                            with zf.open(member) as zsrc, open(target_m, "wb") as zdst:
+                                shutil.copyfileobj(zsrc, zdst)
+                            extracted_audio.append(target_m)
+                os.remove(saved_path)
+            elif ext in allowed_audio:
+                extracted_audio.append(saved_path)
+            else:
+                os.remove(saved_path)
+
+        if not extracted_audio:
+            shutil.rmtree(staging_dir, ignore_errors=True)
+            raise HTTPException(
+                status_code=400,
+                detail="Aucun fichier audio compatible (.mp3, .flac, .m4a, .ogg, .wav, .opus) trouvé.",
+            )
+
+        extracted_audio.sort()
+        background_tasks.add_task(_run_uploaded_files_job, staging_dir, extracted_audio, dest_root_dir)
+        return {
+            "status": "started",
+            "count": len(extracted_audio),
+            "target_dir": dest_root_dir,
+        }
+    except HTTPException:
+        shutil.rmtree(staging_dir, ignore_errors=True)
+        raise
+    except Exception as e:
+        shutil.rmtree(staging_dir, ignore_errors=True)
+        raise HTTPException(status_code=500, detail=f"Erreur lors de l'envoi : {e}")
 
 
 @router.post("/import/run")

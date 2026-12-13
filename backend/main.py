@@ -89,7 +89,7 @@ from .routers import (
 from .services.cover_atlas import prebuild_atlas_pages_background
 
 app_state.install_console_tee()
-print("[Boot] Initialisation du moteur Jellytag...", flush=True)
+print("[Boot] Initializing Jellytag engine...", flush=True)
 models.Base.metadata.create_all(bind=database.engine)
 
 
@@ -362,7 +362,7 @@ def init_defaults():
                 percent=6,
                 phase="Nettoyage & préparation du stockage",
                 detail="Purge de la corbeille temporaire...",
-                log_line="[Boot] Serveur HTTP ouvert — démarrage des services en arrière-plan...",
+                log_line="[Boot] HTTP server listening — starting background services...",
             )
             if os.path.isdir(app_state.TRASH_DIR):
                 shutil.rmtree(app_state.TRASH_DIR, ignore_errors=True)
@@ -373,7 +373,7 @@ def init_defaults():
                     percent=12,
                     phase="Schéma & index PostgreSQL",
                     detail="Vérification des extensions pg_trgm et index B-Tree...",
-                    log_line="[DB] Vérification des tables, colonnes et index PostgreSQL...",
+                    log_line="[DB] Checking PostgreSQL tables, columns, and indexes...",
                 )
                 ensure_db_indexes(db)
                 try:
@@ -419,7 +419,7 @@ def init_defaults():
                         percent=22,
                         phase="Métadonnées fichiers",
                         detail=f"Calcul de la taille sur {len(missing_sizes)} fichier(s)...",
-                        log_line=f"[FS] Mise à jour de la taille disque sur {len(missing_sizes)} piste(s)...",
+                        log_line=f"[FS] Updating disk size on {len(missing_sizes)} track(s)...",
                     )
                     for ms in missing_sizes:
                         if ms.filepath and os.path.exists(ms.filepath):
@@ -437,7 +437,7 @@ def init_defaults():
                         percent=26,
                         phase="Indexation initiale des paroles",
                         detail=f"0 / {tot_tr} pistes vérifiées",
-                        log_line="[Lyrics] Vérification complète des paroles (.lrc & tags) sur la bibliothèque...",
+                        log_line="[Lyrics] Full check of lyrics (.lrc & tags) across library...",
                     )
                     for idx_tr, tr in enumerate(all_db_tracks, 1):
                         try:
@@ -468,7 +468,7 @@ def init_defaults():
                         percent=32,
                         phase="Vérification rapide des pistes & paroles",
                         detail="Contrôle d'intégrité des chemins audio...",
-                        log_line="[Library] Contrôle rapide des chemins audio et fichiers .lrc...",
+                        log_line="[Library] Quick check of audio paths and .lrc files...",
                     )
                     dirty_lrc = False
                     all_cached = db.query(models.TrackCache).all()
@@ -525,7 +525,7 @@ def init_defaults():
                 percent=44,
                 phase="Assemblage des planches d'atlas HD",
                 detail="Synchronisation des emplacements de pochettes...",
-                log_line="[Atlas] Préparation des miniatures et assemblage unique des planches...",
+                log_line="[Atlas] Preparing thumbnails and assembling cover atlas sheets...",
             )
             prebuild_atlas_pages_background(
                 strict=False,
@@ -545,7 +545,7 @@ def init_defaults():
                 phase="Jellytag est prêt",
                 detail="Ouverture de la bibliothèque...",
                 ready=True,
-                log_line="[OK] Démarrage terminé — bibliothèque et planches d'atlas opérationnelles.",
+                log_line="[OK] Startup complete — library and cover atlas sheets ready.",
             )
         except Exception as boot_err:
             import traceback
@@ -556,7 +556,7 @@ def init_defaults():
                 detail=str(boot_err),
                 ready=True,
                 error=str(boot_err),
-                log_line=f"[ERROR] Erreur pendant l'initialisation : {boot_err}",
+                log_line=f"[ERROR] Initialization error: {boot_err}",
             )
 
     threading.Thread(target=background_boot_sequence, daemon=True).start()

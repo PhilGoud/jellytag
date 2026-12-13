@@ -1,36 +1,52 @@
 services:
   db:
-    image: postgres:16-alpine
+    image: postgres:15
+    container_name: jellytag_db
+    shm_size: 256m
     restart: unless-stopped
     environment:
       POSTGRES_USER: jellytag
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-jellytag_db_password}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-jellypassword}
       POSTGRES_DB: jellytag_db
     volumes:
-      - ${APPDATA_HOST_PATH:-./data}/postgres_data:/var/lib/postgresql/data
+      - /DATA/AppData/jellytag/postgres_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U jellytag -d jellytag_db"]
       interval: 5s
       timeout: 5s
       retries: 10
 
+  ytdlp-pot:
+    image: brainicism/bgutil-ytdlp-pot-provider:latest
+    container_name: jellytag_pot
+    mem_limit: 256m
+    restart: unless-stopped
+
   web:
     build: .
     image: philgoud/jellytag:latest
+    container_name: jellytag_web
     restart: unless-stopped
     depends_on:
       db:
         condition: service_healthy
+      ytdlp-pot:
+        condition: service_started
     ports:
-      - "8000:8000"
+      - "1233:1233"
     environment:
-      - DATABASE_URL=postgresql://jellytag:${POSTGRES_PASSWORD:-jellytag_db_password}@db/jellytag_db
-      - SECRET_KEY=${SECRET_KEY:-jellytag_secret_key_change_me}
-      - ADMIN_USER=${ADMIN_USER:-admin}
-      - ADMIN_PASS=${ADMIN_PASS:-jellytag}
-      - ACOUSTID_API_KEY=${ACOUSTID_API_KEY:-}
-      - JELLYFIN_URL=${JELLYFIN_URL:-}
-      - JELLYFIN_API_KEY=${JELLYFIN_API_KEY:-}
+      PYTHONUNBUFFERED: "1"
+      DATABASE_URL: postgresql://jellytag:${POSTGRES_PASSWORD:-jellypassword}@db:5432/jellytag_db
+      SECRET_KEY: ${SECRET_KEY:-jellytag_secret_key_change_me}
+      ADMIN_USER: ${ADMIN_USER:-admin}
+      ADMIN_PASS: ${ADMIN_PASS:-jellytag}
+      MUSIC_DIR: /medias/Musique
+      ACOUSTID_API_KEY: ${ACOUSTID_API_KEY:-}
+      JELLYFIN_URL: ${JELLYFIN_URL:-}
+      JELLYFIN_API_KEY: ${JELLYFIN_API_KEY:-}
+      YTDLP_POT_BASE_URL: http://ytdlp-pot:4416
     volumes:
-      - ${APPDATA_HOST_PATH:-./data}/cache:/tmp/jellytag_covers
-      - ${MUSIC_HOST_PATH:-./music}:/music
+      - /DATA/AppData/jellytag/cache:/tmp/jellytag_covers
+      - /DATA/Musique:/medias/Musique
+      - /DATA/ASoundMR:/medias/ASoundMR
+      - /DATA/Import:/import

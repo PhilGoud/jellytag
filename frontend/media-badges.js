@@ -40,17 +40,19 @@ function extractAudioFormat(source) {
 }
 
 function getAudioQualityTier(bitrate, formatHint = null) {
-    if (formatHint && typeof formatHint === "object" && formatHint.quality_tier) {
-        return formatHint.quality_tier;
-    }
-    const br = Number(bitrate);
+    const rawBr = Number(bitrate);
     const fmt = extractAudioFormat(formatHint);
+    const isVbr = Boolean(
+        (formatHint && typeof formatHint === "object" && formatHint.is_vbr)
+    );
     if (LOSSLESS_FORMATS.has(fmt)) {
         return "high";
     }
-    if (!Number.isFinite(br) || br <= 0) {
+    if (!Number.isFinite(rawBr) || rawBr <= 0) {
         return "low";
     }
+    // Un encodage VBR répartit mieux les bits : légère tolérance (~15 %) sur les seuils
+    const br = isVbr ? Math.round(rawBr * 1.15) : rawBr;
     if (MODERN_LOSSY_FORMATS.has(fmt)) {
         if (br < 96) return "low";
         if (br < 192) return "medium";
@@ -68,9 +70,10 @@ function isLowQualityBitrate(bitrate, formatHint = null) {
 function renderBitratePill(trackOrBitrate, compact = true, formatHint = null) {
     const isObj = trackOrBitrate !== null && typeof trackOrBitrate === "object";
     const rawBr = isObj ? trackOrBitrate.bitrate : trackOrBitrate;
+    const isVbr = Boolean(isObj && trackOrBitrate.is_vbr);
     const fmt = extractAudioFormat(formatHint || (isObj ? trackOrBitrate : null));
     const br = Math.max(0, Math.round(Number(rawBr) || 0));
-    const tier = getAudioQualityTier(br, fmt);
+    const tier = getAudioQualityTier(br, isObj ? { ...trackOrBitrate, format: fmt } : fmt);
 
     let colorClasses = "bg-emerald-500/10 text-emerald-300 border-emerald-500/25";
     let tierLabel = "Haute qualité";
@@ -82,9 +85,11 @@ function renderBitratePill(trackOrBitrate, compact = true, formatHint = null) {
         tierLabel = "Qualité correcte";
     }
 
+    const vbrPrefix = isVbr ? "v" : "";
     const fmtSuffix = fmt ? ` ${fmt}` : "";
-    const label = `${br}k${fmtSuffix}`;
-    const title = `${tierLabel} : ${br} kbps${fmt ? ` (${fmt})` : ""}`;
+    const label = `${vbrPrefix}${br}k${fmtSuffix}`;
+    const modeSuffix = isVbr ? " VBR" : "";
+    const title = `${tierLabel} : ${vbrPrefix}${br} kbps${modeSuffix}${fmt ? ` (${fmt})` : ""}`;
     return `<span title="${escapeHtml(title)}" class="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-medium border ${colorClasses} inline-flex items-center justify-center whitespace-nowrap shrink-0">${escapeHtml(label)}</span>`;
 }
 
@@ -92,6 +97,7 @@ function renderGroupBitratePill(tracks, compact = true) {
     if (!Array.isArray(tracks) || tracks.length === 0) return "";
     const rates = tracks.map(t => Math.max(0, Math.round(Number(t.bitrate) || 0)));
     const tiers = tracks.map(t => getAudioQualityTier(t.bitrate, t));
+    const hasVbr = tracks.some(t => Boolean(t && t.is_vbr));
     const formats = [...new Set(tracks.map(t => extractAudioFormat(t)).filter(Boolean))];
     const minBr = Math.min(...rates);
     const maxBr = Math.max(...rates);
@@ -109,9 +115,10 @@ function renderGroupBitratePill(tracks, compact = true) {
     const label = minBr === maxBr
         ? `${avgBr}k${fmtSuffix}`
         : `${minBr}–${maxBr}k${fmtSuffix}`;
+    const vbrNote = hasVbr ? " • VBR" : "";
     const title = minBr === maxBr
-        ? `Débit audio : ${avgBr} kbps${fmtTitle}`
-        : `Débit audio : min ${minBr} kbps / moy ${avgBr} kbps / max ${maxBr} kbps${fmtTitle}`;
+        ? `Débit audio : ${avgBr} kbps${fmtTitle}${vbrNote}`
+        : `Débit audio : min ${minBr} kbps / moy ${avgBr} kbps / max ${maxBr} kbps${fmtTitle}${vbrNote}`;
     return `<span title="${escapeHtml(title)}" class="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-medium border ${colorClasses} inline-flex items-center justify-center whitespace-nowrap shrink-0">${escapeHtml(label)}</span>`;
 }
 

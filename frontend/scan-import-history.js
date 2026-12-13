@@ -163,12 +163,16 @@ function setImportHistoryFilter(sourceType) {
             active: "px-3 py-1.5 rounded-xl bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 text-xs font-medium flex items-center gap-1.5 transition",
             inactive: "px-3 py-1.5 rounded-xl bg-[#0b1120] hover:border-cyan-500/40 border border-slate-700 text-slate-300 text-xs font-medium flex items-center gap-1.5 transition",
         },
+        upload: {
+            active: "px-3 py-1.5 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-xs font-medium flex items-center gap-1.5 transition",
+            inactive: "px-3 py-1.5 rounded-xl bg-[#0b1120] hover:border-emerald-500/40 border border-slate-700 text-slate-300 text-xs font-medium flex items-center gap-1.5 transition",
+        },
         error: {
             active: "px-3 py-1.5 rounded-xl bg-rose-500/25 text-rose-200 border border-rose-500/50 text-xs font-medium flex items-center gap-1.5 transition",
             inactive: "px-3 py-1.5 rounded-xl bg-[#0b1120] hover:border-rose-500/40 border border-rose-500/30 text-rose-300 text-xs font-medium flex items-center gap-1.5 transition",
         },
     };
-    ["all", "import", "scan", "direct", "error"].forEach(key => {
+    ["all", "import", "scan", "direct", "upload", "error"].forEach(key => {
         const btn = document.getElementById(`hist-filter-${key}`);
         if (!btn) return;
         const wasHidden = key === "error" && btn.classList.contains("hidden");
@@ -267,6 +271,7 @@ async function purgeImportHistory() {
         import: "l'historique des ajouts via Import",
         scan: "l'historique des ajouts via Scan",
         direct: "l'historique des téléchargements YouTube Music",
+        upload: "l'historique des fichiers envoyés (Upload)",
         error: "l'historique des échecs",
     };
     const scopeLabel = scopeLabels[IMPORT_HISTORY_SOURCE_FILTER] || `l'historique filtré (${IMPORT_HISTORY_SOURCE_FILTER})`;
@@ -321,18 +326,21 @@ function renderImportHistory() {
     const totalImport = IMPORT_HISTORY_ITEMS.filter(x => x.source_type === "import").length;
     const totalScan = IMPORT_HISTORY_ITEMS.filter(x => x.source_type === "scan" || !x.source_type).length;
     const totalDirect = IMPORT_HISTORY_ITEMS.filter(x => x.source_type === "direct").length;
+    const totalUpload = IMPORT_HISTORY_ITEMS.filter(x => x.source_type === "upload").length;
     const totalError = IMPORT_HISTORY_ITEMS.filter(x => x.status === "error").length;
 
     const cAll = document.getElementById("history-count-all");
     const cImp = document.getElementById("history-count-import");
     const cScn = document.getElementById("history-count-scan");
     const cDir = document.getElementById("history-count-direct");
+    const cUpl = document.getElementById("history-count-upload");
     const cErr = document.getElementById("history-count-error");
     const btnErr = document.getElementById("hist-filter-error");
     if (cAll) cAll.textContent = totalAll;
     if (cImp) cImp.textContent = totalImport;
     if (cScn) cScn.textContent = totalScan;
     if (cDir) cDir.textContent = totalDirect;
+    if (cUpl) cUpl.textContent = totalUpload;
     if (cErr) cErr.textContent = totalError;
     if (btnErr) {
         btnErr.classList.toggle("hidden", totalError === 0 && IMPORT_HISTORY_SOURCE_FILTER !== "error");
@@ -351,6 +359,7 @@ function renderImportHistory() {
         if (IMPORT_HISTORY_SOURCE_FILTER === "import" && srcType !== "import") return false;
         if (IMPORT_HISTORY_SOURCE_FILTER === "scan" && srcType !== "scan") return false;
         if (IMPORT_HISTORY_SOURCE_FILTER === "direct" && srcType !== "direct") return false;
+        if (IMPORT_HISTORY_SOURCE_FILTER === "upload" && srcType !== "upload") return false;
         if (!normQuery) return true;
         const linked = !isErr ? findTrackForDirectItem(item) : null;
         const hay = normalizeSearchText(
@@ -373,13 +382,14 @@ function renderImportHistory() {
         const isError = item.status === "error";
         const isImport = item.source_type === "import";
         const isDirect = item.source_type === "direct";
+        const isUpload = item.source_type === "upload";
 
         if (isError) {
             const errKindLabel = item.import_mode === "album_missing"
                 ? "Échec • Piste d'album"
                 : (item.import_mode === "stage_replace"
                     ? "Échec • Remplacement"
-                    : (isImport ? "Échec • Import" : "Échec • YouTube Music"));
+                    : (isUpload ? "Échec • Upload" : (isImport ? "Échec • Import" : "Échec • YouTube Music")));
 
             const displayTitle = item.title || item.filename || "Téléchargement échoué";
             const metaParts = [];
@@ -433,6 +443,11 @@ function renderImportHistory() {
                  <i data-lucide="folder-input" class="w-3 h-3"></i>
                  <span>Import${modeSuffix}</span>
                </span>`
+            : (isUpload
+                ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 inline-flex items-center gap-1 shrink-0">
+                     <i data-lucide="upload" class="w-3 h-3"></i>
+                     <span>Upload</span>
+                   </span>`
             : (isDirect
                 ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 inline-flex items-center gap-1 shrink-0">
                      <i data-lucide="download-cloud" class="w-3 h-3"></i>
@@ -441,7 +456,7 @@ function renderImportHistory() {
                 : `<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-blue-500/15 text-blue-300 border border-blue-500/30 inline-flex items-center gap-1 shrink-0">
                      <i data-lucide="scan" class="w-3 h-3"></i>
                      <span>Scan</span>
-                   </span>`);
+                   </span>`));
 
         const existingTrack = findTrackForDirectItem(item);
         const targetTid = existingTrack?.id ?? item.track_id ?? 0;
@@ -1142,6 +1157,8 @@ async function loadMusicLibrariesUi() {
         if (directSel) directSel.innerHTML = optsHtml;
         const srcSel = document.getElementById("new-source-library");
         if (srcSel) srcSel.innerHTML = optsHtml;
+        const uploadSel = document.getElementById("upload-target-library");
+        if (uploadSel) uploadSel.innerHTML = optsHtml;
         if (!listEl) return;
         listEl.innerHTML = libs.map(l => `<div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[#111827] border ${l.exists ? "border-slate-800" : "border-red-500/40"}"><div class="min-w-0 flex-1"><div class="flex items-center gap-1.5"><span class="font-semibold text-white truncate">${escapeHtml(l.name)}</span>${l.is_default ? `<span class="px-1.5 py-0.5 rounded text-[10px] bg-blue-500/20 text-blue-300 border border-blue-500/30">Défaut</span>` : ""}<span class="text-[10px] font-mono text-slate-400">${l.track_count} pistes</span></div><div class="text-[11px] font-mono ${l.exists ? "text-sky-300" : "text-red-400"} truncate">${escapeHtml(l.path)}</div></div><div class="flex items-center gap-1 shrink-0"><button type="button" onclick="scanSingleLibrary(${l.id}, '${escapeHtml(l.name).replace(/'/g, "\'")}')" title="Scanner uniquement cette bibliothèque" class="px-2 py-1 rounded bg-blue-600/20 hover:bg-blue-600 text-blue-300 hover:text-white border border-blue-500/30 text-[10px] font-medium inline-flex items-center gap-1 transition"><i data-lucide="scan" class="w-3 h-3"></i><span>Scanner</span></button>${!l.is_default ? `<button type="button" onclick="setDefaultMusicLibrary(${l.id})" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-slate-200">Défaut</button>` : ""}${libs.length > 1 ? `<button type="button" onclick="deleteMusicLibrary(${l.id}, '${escapeHtml(l.name).replace(/'/g, "\'")}')" class="p-1 rounded bg-red-600/15 hover:bg-red-600/30 text-red-400"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : ""}</div></div>`).join("");
         renderIcons(listEl);
@@ -1173,4 +1190,102 @@ async function scanSingleLibrary(libId, libName) {
     await apiFetch(`/api/scan?force=${force}&organize=true&library_id=${Number(libId)}`, { method: "POST" });
     showInfoToast("Scan lancé", `Bibliothèque « ${libName} »`);
     await pollStatusOnce();
+}
+
+
+// --- UPLOAD DIRECT FICHIERS AUDIO / ZIP ---
+let _selectedUploadFiles = [];
+
+function onDirectUploadFilesSelected(fileList) {
+    _selectedUploadFiles = Array.from(fileList || []);
+    const lbl = document.getElementById("upload-files-label");
+    const badge = document.getElementById("upload-files-badge");
+    if (!lbl || !badge) return;
+    if (_selectedUploadFiles.length === 0) {
+        lbl.textContent = typeof t === "function" ? t("Cliquer ou déposer des fichiers audio / .zip...") : "Cliquer ou déposer des fichiers audio / .zip...";
+        badge.classList.add("hidden");
+        return;
+    }
+    const totalBytes = _selectedUploadFiles.reduce((acc, f) => acc + (f.size || 0), 0);
+    const mb = (totalBytes / (1024 * 1024)).toFixed(1);
+    lbl.textContent = _selectedUploadFiles.length === 1
+        ? _selectedUploadFiles[0].name
+        : `${_selectedUploadFiles.length} fichiers sélectionnés`;
+    badge.textContent = `${mb} Mo`;
+    badge.classList.remove("hidden");
+}
+
+function handleDirectUploadDrop(ev) {
+    ev.preventDefault();
+    ev.currentTarget.classList.remove("border-emerald-500", "bg-emerald-500/5");
+    const dtFiles = ev.dataTransfer?.files;
+    if (dtFiles && dtFiles.length > 0) {
+        onDirectUploadFilesSelected(dtFiles);
+    }
+}
+
+async function submitDirectUpload() {
+    if (!_selectedUploadFiles.length) {
+        showToast("Sélectionne au moins un fichier audio ou .zip.", "warning");
+        return;
+    }
+    const btn = document.getElementById("btn-direct-upload");
+    const wrap = document.getElementById("direct-upload-progress-wrap");
+    const bar = document.getElementById("direct-upload-bar");
+    const pctEl = document.getElementById("direct-upload-pct");
+    const statusEl = document.getElementById("direct-upload-status");
+    const libId = (document.getElementById("upload-target-library")?.value || "").trim();
+
+    const fd = new FormData();
+    for (const file of _selectedUploadFiles) {
+        fd.append("files", file, file.name);
+    }
+    if (libId) fd.append("target_library_id", libId);
+
+    if (btn) btn.disabled = true;
+    if (wrap) wrap.classList.remove("hidden");
+    if (bar) bar.style.width = "0%";
+    if (pctEl) pctEl.textContent = "0%";
+    if (statusEl) statusEl.textContent = typeof t === "function" ? t("Envoi en cours...") : "Envoi en cours...";
+
+    try {
+        await new Promise((resolve, reject) => {
+            const xhr = new XMLHttpRequest();
+            xhr.open("POST", "/api/import/upload", true);
+            const tok = localStorage.getItem("jellytag_token") || "";
+            if (tok) xhr.setRequestHeader("Authorization", `Bearer ${tok}`);
+
+            xhr.upload.onprogress = (e) => {
+                if (e.lengthComputable && e.total > 0) {
+                    const pct = Math.min(100, Math.round((e.loaded / e.total) * 100));
+                    if (bar) bar.style.width = `${pct}%`;
+                    if (pctEl) pctEl.textContent = `${pct}%`;
+                    if (pct === 100 && statusEl) {
+                        statusEl.textContent = typeof t === "function" ? t("Extraction & traitement serveur...") : "Extraction & traitement serveur...";
+                    }
+                }
+            };
+            xhr.onload = () => {
+                let data = {};
+                try { data = JSON.parse(xhr.responseText || "{}"); } catch (_) {}
+                if (xhr.status >= 200 && xhr.status < 300) resolve(data);
+                else reject(new Error(data.detail || `Erreur HTTP ${xhr.status}`));
+            };
+            xhr.onerror = () => reject(new Error("Erreur réseau pendant l'envoi."));
+            xhr.send(fd);
+        });
+
+        showToast("Fichiers envoyés — importation lancée", "success");
+        _selectedUploadFiles = [];
+        const inputEl = document.getElementById("direct-upload-input");
+        if (inputEl) inputEl.value = "";
+        onDirectUploadFilesSelected([]);
+        if (typeof pollTasks === "function") pollTasks();
+        if (typeof loadImportHistory === "function") loadImportHistory(true);
+    } catch (err) {
+        showToast(err.message || "Échec de l'envoi", "error");
+    } finally {
+        if (btn) btn.disabled = false;
+        setTimeout(() => { if (wrap) wrap.classList.add("hidden"); }, 1200);
+    }
 }
