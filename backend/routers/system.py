@@ -1352,15 +1352,18 @@ def run_scan_job(force_rebuild: bool = False, organize: bool = True, imported_ma
             except OSError:
                 continue
 
+            _pre_li = file_lib_map.get(orig_filepath) or app_state.resolve_music_library_for_path(orig_filepath)
+            _pre_fixed = bool(_pre_li and _pre_li.get("is_fixed"))
             if st_stat.st_size == 0:
-                try:
-                    os.remove(orig_filepath)
-                    stem_no_ext = os.path.splitext(orig_filepath)[0]
-                    for comp_ext in (".nfo", ".lrc"):
-                        if os.path.isfile(stem_no_ext + comp_ext):
-                            os.remove(stem_no_ext + comp_ext)
-                except OSError:
-                    pass
+                if not _pre_fixed:
+                    try:
+                        os.remove(orig_filepath)
+                        stem_no_ext = os.path.splitext(orig_filepath)[0]
+                        for comp_ext in (".nfo", ".lrc"):
+                            if os.path.isfile(stem_no_ext + comp_ext):
+                                os.remove(stem_no_ext + comp_ext)
+                    except OSError:
+                        pass
                 continue
 
             imp_meta = imported_map.pop(os.path.abspath(orig_filepath), None) if imported_map else None
@@ -1545,7 +1548,7 @@ def run_scan_job(force_rebuild: bool = False, organize: bool = True, imported_ma
                         preloaded_tags=effective_tags,
                         write_nfo=False,
                     )
-                elif not was_already_indexed:
+                elif (not was_already_indexed) and (not is_fixed_lib):
                     filepath = audio_core.strip_filename_duplicate_suffix(orig_filepath, keep_largest_on_conflict=True)
                 else:
                     filepath = orig_filepath
@@ -1874,7 +1877,8 @@ def run_scan_job(force_rebuild: bool = False, organize: bool = True, imported_ma
         st_scan["counter_label"] = "Nettoyage"
         st_scan["current_file"] = "Nettoyage des dossiers sans piste audio..."
         for li in target_libs:
-            cleanup_orphan_directories(li["path"])
+            if not bool(li.get("is_fixed")):
+                cleanup_orphan_directories(li["path"])
         if artist_photo_changed or force_rebuild:
             app_state.invalidate_artist_photos_cache()
         if scan_mutated_db or artist_photo_changed or force_rebuild:
