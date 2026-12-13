@@ -32,6 +32,8 @@
         "Vérification...": "Checking...",
         "Vérif...": "Checking...",
         "Résoudre": "Resolve",
+        "Fixer": "Lock",
+        "Fixe": "Fixed",
         "Résolution...": "Resolving...",
         "Démarrage...": "Starting...",
         "Arrêt en cours...": "Stopping...",

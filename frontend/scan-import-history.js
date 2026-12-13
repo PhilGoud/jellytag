@@ -56,7 +56,7 @@ async function loadImportSources() {
     const sources = await res.json();
     const list = document.getElementById("import-sources-list");
     list.innerHTML = sources.map(s => {
-        const mappedLib = libs.find(l => Number(l.id) === Number(s.target_library_id)) || libs.find(l => l.is_default);
+        const mappedLib = libs.find(l => Number(l.id) === Number(s.target_library_id)) || libs[0];
         const libBadge = mappedLib ? `<span class="px-2 py-0.5 rounded text-[10px] bg-blue-500/15 text-blue-300 border border-blue-500/30 truncate max-w-[120px]" title="${escapeHtml(mappedLib.path)}">→ ${escapeHtml(mappedLib.name)}</span>` : "";
         return `
         <div class="flex items-center justify-between gap-2 bg-[#111827] px-3 py-2 rounded-xl border border-slate-800">
@@ -1154,14 +1154,14 @@ async function loadMusicLibrariesUi() {
         if (!res.ok) return;
         const libs = await res.json();
         if (typeof MUSIC_LIBRARIES_CACHE !== "undefined") MUSIC_LIBRARIES_CACHE = libs;
-        const optsHtml = libs.map(l => `<option value="${l.id}" ${l.is_default ? "selected" : ""}>${escapeHtml(l.name)}${l.is_default ? " ★" : ""}</option>`).join("") || `<option value="">Bibliothèque par défaut</option>`;
+        const optsHtml = libs.map(l => `<option value="${l.id}" >${escapeHtml(l.name)}</option>`).join("") || `<option value="">Bibliothèque par défaut</option>`;
         if (directSel) directSel.innerHTML = optsHtml;
         const srcSel = document.getElementById("new-source-library");
         if (srcSel) srcSel.innerHTML = optsHtml;
         const uploadSel = document.getElementById("upload-target-library");
         if (uploadSel) uploadSel.innerHTML = optsHtml;
         if (!listEl) return;
-        listEl.innerHTML = libs.map(l => `<div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[#111827] border ${l.exists ? "border-slate-800" : "border-red-500/40"}"><div class="min-w-0 flex-1"><div class="flex items-center gap-1.5"><span class="font-semibold text-white truncate">${escapeHtml(l.name)}</span>${l.is_default ? `<span class="px-1.5 py-0.5 rounded text-[10px] bg-blue-500/20 text-blue-300 border border-blue-500/30">Défaut</span>` : ""}${l.is_fixed ? `<span class="px-1.5 py-0.5 rounded text-[10px] bg-amber-500/20 text-amber-300 border border-amber-500/30">Fixe</span>` : ""}<span class="text-[10px] font-mono text-slate-400">${l.track_count} pistes</span></div><div class="flex items-center gap-1 text-[11px] font-mono ${l.exists ? "text-sky-300" : "text-red-400"} truncate">${l.is_fixed ? `<i data-lucide="lock" class="w-3 h-3 text-amber-400 shrink-0" title="Chemin et nom de fichier verrouillés (bibliothèque fixe)"></i>` : ""}<span class="truncate">${escapeHtml(l.path)}</span></div></div><div class="flex items-center gap-1 shrink-0"><button type="button" onclick="scanSingleLibrary(${l.id}, '${escapeHtml(l.name).replace(/'/g, "\'")}')" title="Scanner uniquement cette bibliothèque" class="px-2 py-1 rounded bg-blue-600/20 hover:bg-blue-600 text-blue-300 hover:text-white border border-blue-500/30 text-[10px] font-medium inline-flex items-center gap-1 transition"><i data-lucide="scan" class="w-3 h-3"></i><span>Scanner</span></button><button type="button" onclick="toggleFixedMusicLibrary(${l.id}, ${!l.is_fixed})" title="Basculer le mode Fixe (sans déplacer ni renommer les fichiers)" class="px-2 py-1 rounded ${l.is_fixed ? "bg-amber-500/20 text-amber-200 border border-amber-500/40" : "bg-slate-800 hover:bg-slate-700 text-slate-300"} text-[10px]">Fixe</button>${!l.is_default ? `<button type="button" onclick="setDefaultMusicLibrary(${l.id})" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-slate-200">Défaut</button>` : ""}${libs.length > 1 ? `<button type="button" onclick="deleteMusicLibrary(${l.id}, '${escapeHtml(l.name).replace(/'/g, "\'")}')" class="p-1 rounded bg-red-600/15 hover:bg-red-600/30 text-red-400"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : ""}</div></div>`).join("");
+        listEl.innerHTML = libs.map(l => `<div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[#111827] border ${l.exists ? "border-slate-800" : "border-red-500/40"}"><div class="min-w-0 flex-1"><div class="flex items-center gap-1.5"><button type="button" onclick="event.stopPropagation(); startRenameMusicLibrary(${l.id}, this)" title="Cliquer pour renommer la bibliothèque" class="font-semibold text-white hover:text-blue-300 truncate text-left transition cursor-pointer">${escapeHtml(l.name)}</button>${l.is_fixed ? `<span class="px-1.5 py-0.5 rounded text-[10px] bg-amber-500/20 text-amber-300 border border-amber-500/30">Fixe</span>` : ""}<span class="text-[10px] font-mono text-slate-400">${l.track_count} pistes</span></div><div class="flex items-center gap-1 text-[11px] font-mono ${l.exists ? "text-sky-300" : "text-red-400"} truncate">${l.is_fixed ? `<i data-lucide="lock" class="w-3 h-3 text-amber-400 shrink-0" title="Chemin et nom de fichier verrouillés (bibliothèque fixe)"></i>` : ""}<span class="truncate">${escapeHtml(l.path)}</span></div></div><div class="flex items-center gap-1 shrink-0"><button type="button" onclick="scanSingleLibrary(${l.id}, '${escapeHtml(l.name).replace(/'/g, "\'")}')" title="Scanner uniquement cette bibliothèque" class="px-2 py-1 rounded bg-blue-600/20 hover:bg-blue-600 text-blue-300 hover:text-white border border-blue-500/30 text-[10px] font-medium inline-flex items-center gap-1 transition"><i data-lucide="scan" class="w-3 h-3"></i><span>Scanner</span></button><button type="button" onclick="toggleFixedMusicLibrary(${l.id}, ${!l.is_fixed})" title="Basculer le mode Fixe (sans déplacer ni renommer les fichiers)" class="px-2 py-1 rounded ${l.is_fixed ? "bg-amber-500/20 text-amber-200 border border-amber-500/40" : "bg-slate-800 hover:bg-slate-700 text-slate-300"} text-[10px]">${typeof t === "function" ? t(l.is_fixed ? "Fixe" : "Fixer") : (l.is_fixed ? "Fixe" : "Fixer")}</button>${libs.length > 1 ? `<button type="button" onclick="deleteMusicLibrary(${l.id}, '${escapeHtml(l.name).replace(/'/g, "\'")}')" class="p-1 rounded bg-red-600/15 hover:bg-red-600/30 text-red-400"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : ""}</div></div>`).join("");
         renderIcons(listEl);
     } catch (_) {}
 }
@@ -1177,10 +1177,6 @@ async function addMusicLibrary() {
 async function toggleFixedMusicLibrary(id, is_fixed) {
     const res = await apiFetch(`/api/libraries/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ is_fixed }) });
     if (res.ok) { await loadMusicLibrariesUi(); showInfoToast("Mode bibliothèque mis à jour", is_fixed ? "Bibliothèque marquée Fixe" : "Mode Fixe désactivé"); }
-}
-async function setDefaultMusicLibrary(id) {
-    const res = await apiFetch(`/api/libraries/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ is_default: true }) });
-    if (res.ok) { await loadMusicLibrariesUi(); showInfoToast("Bibliothèque par défaut mise à jour", ""); }
 }
 async function deleteMusicLibrary(id, name) {
     if (!confirm(`Retirer la bibliothèque « ${name} » de Jellytag ?`)) return;
@@ -1294,4 +1290,61 @@ async function submitDirectUpload() {
         if (btn) btn.disabled = false;
         setTimeout(() => { if (wrap) wrap.classList.add("hidden"); }, 1200);
     }
+}
+
+
+async function startRenameMusicLibrary(id, btnEl) {
+    if (!btnEl || btnEl.dataset.renaming === "1") return;
+    btnEl.dataset.renaming = "1";
+    const oldName = (btnEl.textContent || "").trim();
+    const input = document.createElement("input");
+    input.type = "text";
+    input.value = oldName;
+    input.className = "px-1.5 py-0.5 text-xs font-semibold rounded bg-[#0b1120] border border-blue-500/60 text-white focus:outline-none min-w-0 w-36";
+    let finished = false;
+    const restore = (label) => {
+        if (finished) return;
+        finished = true;
+        btnEl.dataset.renaming = "0";
+        btnEl.textContent = label;
+        input.replaceWith(btnEl);
+    };
+    const commit = async () => {
+        if (finished) return;
+        const nextName = (input.value || "").trim();
+        if (!nextName || nextName === oldName) {
+            restore(oldName);
+            return;
+        }
+        finished = true;
+        try {
+            const res = await apiFetch(`/api/libraries/${id}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ name: nextName })
+            });
+            if (res.ok) {
+                btnEl.dataset.renaming = "0";
+                btnEl.textContent = nextName;
+                input.replaceWith(btnEl);
+                if (typeof loadMusicLibrariesUi === "function") await loadMusicLibrariesUi();
+                if (typeof showInfoToast === "function") showInfoToast("Bibliothèque renommée", nextName);
+            } else {
+                const errData = await res.json().catch(() => ({}));
+                restore(oldName);
+                if (typeof showErrorToast === "function") showErrorToast("Renommage impossible", errData.detail || res.statusText);
+            }
+        } catch (err) {
+            restore(oldName);
+            if (typeof showErrorToast === "function") showErrorToast("Erreur réseau", err.message);
+        }
+    };
+    input.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") { e.preventDefault(); commit(); }
+        else if (e.key === "Escape") { e.preventDefault(); restore(oldName); }
+    });
+    input.addEventListener("blur", commit);
+    btnEl.replaceWith(input);
+    input.focus();
+    input.select();
 }
