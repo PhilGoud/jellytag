@@ -24,6 +24,210 @@ async function ensureMusicLibrariesLoaded(force = false) {
     try { const r = await apiFetch("/api/libraries"); if (r.ok) MUSIC_LIBRARIES_CACHE = await r.json(); } catch (_) {}
     return MUSIC_LIBRARIES_CACHE || [];
 }
+function isTrackReadonly(trackObj) {
+    if (!trackObj || typeof trackObj !== "object") return false;
+    const libs = Array.isArray(MUSIC_LIBRARIES_CACHE) ? MUSIC_LIBRARIES_CACHE : [];
+    const roLibs = libs.filter(l => Boolean(l && l.readonly));
+    if (trackObj.library_id !== null && trackObj.library_id !== undefined) {
+        const matched = libs.find(l => Number(l.id) === Number(trackObj.library_id));
+        if (matched) return Boolean(matched.readonly);
+    }
+    const fpath = String(trackObj.filepath || trackObj.path || "");
+    if (fpath && roLibs.length) {
+        return roLibs.some(l => {
+            const base = String(l.path || "").replace(/\/+$/, "");
+            return base && (fpath === base || fpath.startsWith(base + "/"));
+        });
+    }
+    return false;
+}
+
+function isModalRoActive() {
+    if (typeof isCurrentModalTargetReadonly === "function" && isCurrentModalTargetReadonly()) return true;
+    if (MODAL_MODE === "album") {
+        const ids = Array.isArray(ALBUM_MODAL_TRACK_IDS) ? ALBUM_MODAL_TRACK_IDS : [];
+        if (ids.length > 0) {
+            const tracks = ids.map(id => ALL_TRACKS.find(x => Number(x.id) === Number(id))).filter(Boolean);
+            if (tracks.length > 0 && tracks.every(tr => isTrackReadonly(tr))) return true;
+        }
+        if (Array.isArray(ALBUM_DRAFT_TRACKS) && ALBUM_DRAFT_TRACKS.length > 0 && ALBUM_DRAFT_TRACKS.every(tr => isTrackReadonly(tr))) {
+            return true;
+        }
+        return false;
+    }
+    const tid = Number(document.getElementById("modal-track-id")?.value || 0);
+    if (!tid) return false;
+    const tr = ALL_TRACKS.find(x => Number(x.id) === tid) || TRACKS_VIEW_LIST.find(x => Number(x.id) === tid) || null;
+    return isTrackReadonly(tr);
+}
+
+function lockReadonlyModificationControls(ro) {
+    const roText = typeof t === "function" ? t("Lecture seule") : "Lecture seule";
+    const modal = document.getElementById("tag-modal");
+    if (!modal) return;
+
+    modal.querySelectorAll("input, textarea, select").forEach(el => {
+        if (el.id && el.id.startsWith("modal-search-")) return;
+        if (el.type === "hidden") return;
+        if (el.tagName === "TEXTAREA" || el.tagName === "INPUT") {
+            el.readOnly = ro;
+            el.disabled = ro;
+            el.setAttribute("aria-readonly", ro ? "true" : "false");
+            el.setAttribute("aria-disabled", ro ? "true" : "false");
+        } else if (el.tagName === "SELECT") {
+            el.disabled = ro;
+            el.setAttribute("aria-disabled", ro ? "true" : "false");
+        }
+        el.classList.toggle("opacity-50", ro);
+        el.classList.toggle("cursor-not-allowed", ro);
+    });
+
+    const keepIds = new Set([
+        "btn-close-tag-modal",
+        "btn-cancel-tag-modal",
+        "btn-refresh-provider-view",
+        "btn-toggle-tracklist-candidates",
+    ]);
+    modal.querySelectorAll("button").forEach(btn => {
+        if (keepIds.has(btn.id)) return;
+        const onclickAttr = btn.getAttribute("onclick") || "";
+        // Jamais verrouiller les boutons de fermeture ou d'écoute audio
+        if (onclickAttr.includes("closeTagModal") || onclickAttr.includes("toggleDupAudio") || onclickAttr.includes("openCoverLightbox")) {
+            btn.disabled = false;
+            btn.removeAttribute("aria-disabled");
+            btn.classList.remove("opacity-50", "cursor-not-allowed", "pointer-events-none");
+            return;
+        }
+        const handlerStr = onclickAttr + " " + (btn.id || "");
+        const isSearchOnly = handlerStr.includes("searchProviders")
+            || handlerStr.includes("searchByFingerprint")
+            || handlerStr.includes("searchYtdlpSources")
+            || handlerStr.includes("searchAlbumTracklistProviders")
+            || handlerStr.includes("searchAlbumProviders")
+            || handlerStr.includes("searchAlbumEditorial")
+            || handlerStr.includes("searchTrackCoverProviders")
+            || handlerStr.includes("searchLyricsProviders");
+        if (isSearchOnly) return;
+
+        if (btn.dataset.roAppliedState === (ro ? "1" : "0")) return;
+        btn.dataset.roAppliedState = ro ? "1" : "0";
+        if (!btn.dataset.roOrigHtml) btn.dataset.roOrigHtml = btn.innerHTML;
+        btn.disabled = ro;
+        btn.setAttribute("aria-disabled", ro ? "true" : "false");
+        btn.classList.toggle("opacity-50", ro);
+        btn.classList.toggle("cursor-not-allowed", ro);
+        btn.classList.toggle("pointer-events-none", ro);
+        if (ro) {
+            btn.title = roText;
+            const span = btn.querySelector("span");
+            if (span) span.textContent = roText;
+        } else {
+            btn.removeAttribute("title");
+            if (btn.dataset.roOrigHtml) btn.innerHTML = btn.dataset.roOrigHtml;
+            const _tm = document.getElementById("tag-modal"); if (typeof renderIcons === "function") renderIcons(_tm); else if (typeof lucide !== "undefined" && lucide.createIcons) lucide.createIcons();
+        }
+    });
+
+    for (const boxId of ["provider-results-list", "album-tracklist-candidates-box", "modal-cover-actions-grid", "album-covers-list"]) {
+        const box = document.getElementById(boxId);
+        if (!box) continue;
+        box.classList.toggle("opacity-45", ro);
+        box.classList.toggle("pointer-events-none", ro);
+        box.setAttribute("aria-disabled", ro ? "true" : "false");
+    }
+}
+
+function syncFullModalReadonly(isReadonly) {
+    const ro = Boolean(isReadonly);
+    const roText = typeof t === "function" ? t("Lecture seule") : "Lecture seule";
+    const modal = document.getElementById("tag-modal");
+    if (modal) {
+        const fields = modal.querySelectorAll("input, textarea, select");
+        fields.forEach(el => {
+            if (el.id && el.id.startsWith("modal-search-")) return;
+            if (el.tagName === "TEXTAREA" || el.tagName === "INPUT") {
+                el.readOnly = ro;
+                el.setAttribute("aria-readonly", ro ? "true" : "false");
+            }
+            if (el.tagName === "SELECT") {
+                el.disabled = ro;
+                el.setAttribute("aria-disabled", ro ? "true" : "false");
+            }
+            el.classList.toggle("opacity-60", ro);
+            el.classList.toggle("cursor-not-allowed", ro);
+        });
+    }
+    for (const id of ["btn-remove-cover", "btn-clear-lyrics", "btn-modal-delete"]) {
+        const btn = document.getElementById(id);
+        if (!btn) continue;
+        if (!btn.dataset.origHtml) btn.dataset.origHtml = btn.innerHTML;
+        btn.disabled = ro;
+        btn.setAttribute("aria-disabled", ro ? "true" : "false");
+        btn.classList.toggle("opacity-50", ro);
+        btn.classList.toggle("cursor-not-allowed", ro);
+        btn.classList.toggle("pointer-events-none", ro);
+        if (ro) {
+            btn.title = roText;
+            const span = btn.querySelector("span");
+            if (span) span.textContent = roText;
+        } else {
+            btn.removeAttribute("title");
+            if (btn.dataset.origHtml) btn.innerHTML = btn.dataset.origHtml;
+            const _tm = document.getElementById("tag-modal"); if (typeof renderIcons === "function") renderIcons(_tm); else if (typeof lucide !== "undefined" && lucide.createIcons) lucide.createIcons();
+        }
+    }
+}
+
+function syncDestructiveReadonlyButtons(isReadonly) {
+    const roText = typeof t === "function" ? t("Lecture seule") : "Lecture seule";
+    for (const id of ["btn-remove-cover", "btn-clear-lyrics", "btn-modal-delete"]) {
+        const btn = document.getElementById(id);
+        if (!btn) continue;
+        if (!btn.dataset.origHtml) btn.dataset.origHtml = btn.innerHTML;
+        btn.disabled = Boolean(isReadonly);
+        btn.setAttribute("aria-disabled", isReadonly ? "true" : "false");
+        btn.classList.toggle("opacity-50", Boolean(isReadonly));
+        btn.classList.toggle("cursor-not-allowed", Boolean(isReadonly));
+        btn.classList.toggle("pointer-events-none", Boolean(isReadonly));
+        const span = btn.querySelector("span");
+        if (isReadonly) {
+            btn.title = roText;
+            if (span) span.textContent = roText;
+        } else {
+            btn.removeAttribute("title");
+            if (btn.dataset.origHtml) btn.innerHTML = btn.dataset.origHtml;
+            const _tm = document.getElementById("tag-modal"); if (typeof renderIcons === "function") renderIcons(_tm); else if (typeof lucide !== "undefined" && lucide.createIcons) lucide.createIcons();
+        }
+    }
+}
+function syncModalReadonlySaveButton(isReadonly) {
+    lockReadonlyModificationControls(Boolean(isReadonly));
+    syncFullModalReadonly(Boolean(isReadonly));
+    syncDestructiveReadonlyButtons(Boolean(isReadonly));
+    const btn = document.getElementById("btn-modal-save");
+    if (!btn) return;
+    const labelText = isReadonly
+        ? (typeof t === "function" ? t("Lecture seule") : "Lecture seule")
+        : (typeof t === "function" ? t("Enregistrer") : "Enregistrer");
+    const span = btn.querySelector("span");
+    if (span) {
+        span.textContent = labelText;
+    } else {
+        btn.textContent = labelText;
+    }
+    btn.disabled = Boolean(isReadonly);
+    btn.setAttribute("aria-disabled", isReadonly ? "true" : "false");
+    if (isReadonly) {
+        btn.classList.add("opacity-50", "cursor-not-allowed", "pointer-events-none");
+        btn.classList.remove("hover:bg-blue-500", "active:bg-blue-700");
+        btn.title = labelText;
+    } else {
+        btn.classList.remove("opacity-50", "cursor-not-allowed", "pointer-events-none");
+        btn.classList.add("hover:bg-blue-500", "active:bg-blue-700");
+        btn.removeAttribute("title");
+    }
+}
+
 function populateModalLibrarySelect(selId = null, allowMixed = false) {
     const sel = document.getElementById("modal-target-library");
     if (!sel) return;
@@ -240,6 +444,8 @@ function resetModalLyricsState() {
 }
 
 function clearModalLyrics() {
+    if (typeof isCurrentModalTargetReadonly === "function" && isCurrentModalTargetReadonly()) { syncFullModalReadonly(true); return; }
+
     const textarea = document.getElementById("modal-lyrics-textarea");
     if (!textarea) return;
     textarea.value = "";
@@ -370,6 +576,7 @@ function initAlbumDraftTracks(albumTracks) {
 async function removeDraftAlbumTrack(idx) {
     const item = ALBUM_DRAFT_TRACKS[idx];
     if (!item) return;
+    if (typeof isTrackReadonly === "function" && isTrackReadonly(item)) return;
     if (DUP_PLAYING_ID === item.id) {
         stopDupAudio();
     }
@@ -738,10 +945,13 @@ function renderAlbumModalTracksList(albumTracks, albumsCount = 1, customHeaderPr
                         }
                         return "";
                     })()}
-                    <button type="button" onclick="event.stopPropagation(); removeDraftAlbumTrack(${idx})" title="Supprimer cette piste de l'album (effectif à l'enregistrement)"
+                    ${(typeof isTrackReadonly === "function" && isTrackReadonly(tr)) ? `<button type="button" disabled aria-disabled="true" title="${escapeHtml(typeof t === "function" ? t("Lecture seule") : "Lecture seule")}"
+                        class="p-1.5 rounded-lg bg-slate-800/70 text-slate-500 border border-slate-700/60 opacity-50 cursor-not-allowed pointer-events-none shrink-0 inline-flex items-center justify-center">
+                        <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+                    </button>` : `<button type="button" onclick="event.stopPropagation(); removeDraftAlbumTrack(${idx})" title="Supprimer cette piste de l'album (effectif à l'enregistrement)"
                         class="p-1.5 rounded-lg bg-red-600/15 hover:bg-red-600 text-red-400 hover:text-white border border-red-500/30 transition shrink-0 inline-flex items-center justify-center">
                         <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                    </button>
+                    </button>`}
                 </div>
             </div>
             ${infoLineText ? `<div class="text-[10px] text-slate-400 pl-1 truncate">API : ${escapeHtml(infoLineText)}</div>` : ""}
@@ -778,6 +988,8 @@ function renderAlbumModalTracksList(albumTracks, albumsCount = 1, customHeaderPr
 }
 
 function startAlbumDraftCellEdit(idx, field) {
+    if (isModalRoActive()) return;
+
     if (idx < 0 || idx >= ALBUM_DRAFT_TRACKS.length) return;
     if (!["track_number", "title", "artist"].includes(field)) return;
     if (ALBUM_EDITING_CELL?.idx === idx && ALBUM_EDITING_CELL?.field === field) return;
@@ -992,6 +1204,7 @@ async function openTagModal(trackId, options = {}) {
     if (bpmEl) bpmEl.value = Number(t.bpm) > 0 ? String(t.bpm) : "";
     await ensureMusicLibrariesLoaded();
     populateModalLibrarySelect(t.library_id ?? null, false);
+    syncModalReadonlySaveButton(isTrackReadonly(t));
     document.getElementById("modal-mb-track-id").value = t.mb_track_id || "";
     document.getElementById("modal-mb-album-id").value = t.mb_album_id || "";
     document.getElementById("modal-mb-release-group-id").value = t.mb_release_group_id || "";
@@ -1004,7 +1217,7 @@ async function openTagModal(trackId, options = {}) {
     renderModalOriginalCover(t.id, t);
     updateYtdlpCookiesBadge();
     setDirectDownloadModalActionStates(false);
-    loadTrackLyricsIntoModal(t.id, Boolean(options.openLyrics));
+    setTimeout(() => loadTrackLyricsIntoModal(t.id, Boolean(options.openLyrics)), 0);
 
     document.getElementById("tag-modal").classList.remove("hidden");
     lucide.createIcons();
@@ -1108,6 +1321,7 @@ const KPI_FILTER_LABELS = {
 
 function findFullAlbumTracksForSample(sampleTracks) {
     if (!Array.isArray(sampleTracks) || !sampleTracks.length) return [];
+    if (!Array.isArray(ALL_TRACKS) || ALL_TRACKS.length === 0) return sampleTracks;
     const targetAlbums = new Set(
         sampleTracks.map(t => normalizeSearchText(t.album || "")).filter(Boolean)
     );
@@ -1235,6 +1449,8 @@ function openBatchTracksModal(trackObjs, options = {}) {
     updateAlbumModalFilterBadge(albumTracks, options);
 
     ALBUM_MODAL_TRACK_IDS = albumTracks.map(t => t.id);
+    const allBatchRo = albumTracks.length > 0 && albumTracks.every(tr => isTrackReadonly(tr));
+    syncModalReadonlySaveButton(allBatchRo);
     const seedAlb = normalizeSearchText(albumTracks[0]?.album || options.fallbackLabel || "");
     const seedArt = normalizeSearchText(albumTracks[0]?.album_artist || albumTracks[0]?.artist || "");
     CURRENT_ALBUM_GROUP_ID = seedAlb
@@ -1417,7 +1633,7 @@ function openBatchTracksModal(trackObjs, options = {}) {
 
     const dLibs = [...new Set(albumTracks.map(t => t.library_id).filter(v => v !== null && v !== undefined).map(Number))];
     ensureMusicLibrariesLoaded().then(() => populateModalLibrarySelect(dLibs.length === 1 ? dLibs[0] : null, dLibs.length > 1));
-    loadAlbumNfoEditorial(ALBUM_MODAL_TRACK_IDS);
+    setTimeout(() => loadAlbumNfoEditorial(ALBUM_MODAL_TRACK_IDS), 0);
     renderAlbumCoverVariants();
     document.getElementById("tag-modal").classList.remove("hidden");
     lucide.createIcons();
@@ -1565,6 +1781,8 @@ function renderAlbumCoverVariants() {
 }
 
 function selectAlbumCoverVariant(idx) {
+    if (isModalRoActive()) return;
+
     const variant = ALBUM_COVER_VARIANTS[idx];
     if (!variant) return;
 
@@ -1667,6 +1885,8 @@ function setModalCoverImageState({ imgSrc, badgeText = "", badgeColor = "text-bl
 }
 
 function removeModalCover() {
+    if (typeof isCurrentModalTargetReadonly === "function" && isCurrentModalTargetReadonly()) { syncFullModalReadonly(true); return; }
+
     document.getElementById("modal-remove-cover").value = "1";
     document.getElementById("modal-cover-url").value = "";
     document.getElementById("modal-inherit-cover-track-id").value = "";
@@ -2144,6 +2364,8 @@ async function reconcileDraftTracksWithSelectedApi() {
 }
 
 async function resolveAlbumTrackConflicts() {
+    if (isModalRoActive()) return;
+
     if (!ALBUM_SELECTED_TRACKLIST) return;
     let resolved = 0;
     for (const dt of ALBUM_DRAFT_TRACKS) {
@@ -2387,12 +2609,16 @@ async function enqueueAlbumUpgradeItems(draftItems) {
 }
 
 function upgradeAlbumDraftTrack(trackId) {
+    if (isModalRoActive()) return;
+
     const dt = ALBUM_DRAFT_TRACKS.find(t => Number(t.id) === Number(trackId));
     if (!dt) return;
     enqueueAlbumUpgradeItems([dt]);
 }
 
 function upgradeAllLowBitrateAlbumTracks() {
+    if (isModalRoActive()) return;
+
     const targets = ALBUM_DRAFT_TRACKS.filter(t => isLowQualityBitrate(t.bitrate, t));
     enqueueAlbumUpgradeItems(targets);
 }
@@ -2508,12 +2734,16 @@ async function enqueueMissingAlbumPayloads(rawPayloads) {
 }
 
 async function downloadMissingAlbumTrack(mIdx, btnEl) {
+    if (isModalRoActive()) return;
+
     const rawMeta = ALBUM_MISSING_TRACK_PAYLOADS[mIdx];
     if (!rawMeta) return;
     await enqueueMissingAlbumPayloads([rawMeta]);
 }
 
 async function downloadAllMissingAlbumTracks() {
+    if (isModalRoActive()) return;
+
     const targets = ALBUM_MISSING_TRACK_PAYLOADS.filter(p =>
         p &&
         !ALBUM_DOWNLOADED_MISSING_KEYS.has(p.key) &&
@@ -2720,6 +2950,11 @@ async function computeModalTrackBpm() {
 }
 
 async function saveModalTags() {
+    const curTrack = (typeof CURRENT_MODAL_TRACK !== "undefined") ? CURRENT_MODAL_TRACK : null;
+    if (isTrackReadonly(curTrack)) {
+        syncModalReadonlySaveButton(true);
+        return;
+    }
     if (MODAL_MODE === "album") {
         await saveAlbumModal();
         return;
@@ -2914,6 +3149,8 @@ async function saveModalTags() {
 }
 
 async function deleteTrackFromLibrary(trackId, fromModal = false, btnEl = null) {
+    const trObj = (typeof ALL_TRACKS !== "undefined" && Array.isArray(ALL_TRACKS)) ? ALL_TRACKS.find(x => String(x.id) === String(trackId)) : null;
+    if (typeof isTrackReadonly === "function" && isTrackReadonly(trObj)) return;
     const id = Number(trackId);
     const t = ALL_TRACKS.find(x => x.id === id);
     const label = t ? (t.title || t.filename) : `#${id}`;

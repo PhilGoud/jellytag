@@ -736,8 +736,26 @@ function renderDuplicates() {
     lucide.createIcons();
 }
 
+function _isDupSideRo(sideObj) {
+    if (!sideObj || typeof isTrackRoRow !== "function") return false;
+    if (sideObj.id && isTrackRoRow(sideObj)) return true;
+    if (Array.isArray(sideObj.tracks) && sideObj.tracks.some(tr => isTrackRoRow(tr))) return true;
+    if (sideObj.label) {
+        const needle = String(sideObj.label).trim().toLowerCase();
+        const tracks = Array.isArray(ALL_TRACKS) ? ALL_TRACKS : [];
+        if (tracks.some(tr => {
+            const a = String(tr.album_artist || tr.artist || "").trim().toLowerCase();
+            const art = String(tr.artist || "").trim().toLowerCase();
+            return (a === needle || art === needle) && isTrackRoRow(tr);
+        })) return true;
+    }
+    return false;
+}
+
 function mergeAlbumDuplicate(pairIdx, action) {
     if (pairIdx < 0 || pairIdx >= DUPLICATE_MATCHES.length) return;
+    const _mAlb = DUPLICATE_MATCHES[pairIdx];
+    if (_isDupSideRo(_mAlb?.item_a) || _isDupSideRo(_mAlb?.item_b)) return;
     const match = DUPLICATE_MATCHES[pairIdx];
     const target = action === "to_a" ? match.item_a : match.item_b;
     const source = action === "to_a" ? match.item_b : match.item_a;
@@ -816,6 +834,8 @@ function mergeAlbumDuplicate(pairIdx, action) {
 
 function mergeArtistDuplicate(pairIdx, action) {
     if (pairIdx < 0 || pairIdx >= DUPLICATE_MATCHES.length) return;
+    const _mArt = DUPLICATE_MATCHES[pairIdx];
+    if (_isDupSideRo(_mArt?.item_a) || _isDupSideRo(_mArt?.item_b)) return;
     const match = DUPLICATE_MATCHES[pairIdx];
     const target = action === "to_a" ? match.item_a : match.item_b;
     const source = action === "to_a" ? match.item_b : match.item_a;
@@ -889,6 +909,8 @@ function mergeArtistDuplicate(pairIdx, action) {
 
 function resolveDuplicate(pairIdx, action) {
     if (pairIdx < 0 || pairIdx >= DUPLICATE_MATCHES.length) return;
+    const _mTrk = DUPLICATE_MATCHES[pairIdx];
+    if (_isDupSideRo(_mTrk?.item_a) || _isDupSideRo(_mTrk?.item_b)) return;
     const match = DUPLICATE_MATCHES[pairIdx];
     const trackToDelete = action === "keep_a" ? match.item_b : match.item_a;
     const trackToKeep = action === "keep_a" ? match.item_a : match.item_b;

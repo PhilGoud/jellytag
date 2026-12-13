@@ -141,6 +141,9 @@ function syncUrlState(push = false) {
             params.set("dedup", dedupMode);
         }
     }
+    if (typeof SELECTED_LIBRARY_ID !== "undefined" && String(SELECTED_LIBRARY_ID || "").trim()) {
+        params.set("library", String(SELECTED_LIBRARY_ID).trim());
+    }
     const qs = params.toString();
     const newUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
     if (`${window.location.pathname}${window.location.search}` === newUrl) return;
@@ -297,6 +300,19 @@ async function applyUrlState(scrollTop = false) {
             document.getElementById(`kpi-${k}`)?.classList.toggle("kpi-active", k === targetFilter);
         });
 
+        const urlLib = params.get("library");
+        if (urlLib !== null && typeof SELECTED_LIBRARY_ID !== "undefined") {
+            SELECTED_LIBRARY_ID = String(urlLib || "").trim();
+            if (typeof _writeLibraryIdToUrl === "function") _writeLibraryIdToUrl(SELECTED_LIBRARY_ID);
+            try {
+                if (typeof localStorage !== "undefined" && typeof LIBRARY_STORAGE_KEY !== "undefined") {
+                    if (SELECTED_LIBRARY_ID) localStorage.setItem(LIBRARY_STORAGE_KEY, SELECTED_LIBRARY_ID);
+                    else localStorage.removeItem(LIBRARY_STORAGE_KEY);
+                }
+            } catch (_) {}
+            const libSel = document.getElementById("library-filter-select");
+            if (libSel) libSel.value = SELECTED_LIBRARY_ID;
+        }
         await setLibraryView(targetView, { preserveLocalFilters: true });
         switchTab(targetTab, { pushHistory: false, scrollTop });
 

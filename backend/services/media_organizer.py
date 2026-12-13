@@ -4,7 +4,7 @@ from .. import audio_core
 
 def cleanup_orphan_directories(base_dir: str):
     """Supprime récursivement tout dossier ne contenant aucune piste audio ni sous-dossier valide."""
-    if not os.path.isdir(base_dir):
+    if not os.path.isdir(base_dir) or not os.access(base_dir, os.W_OK):
         return
     base_abs = os.path.abspath(base_dir)
     for root, _, _ in os.walk(base_dir, topdown=False):

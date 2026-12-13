@@ -1134,6 +1134,8 @@ function stripLrcTimestamps(text) {
 }
 
 function applyLyricsProviderResult(idx, stripTimestamps = false) {
+    if (typeof isModalRoActive === "function" && isModalRoActive()) return;
+
     const r = LYRICS_RESULTS[idx];
     if (!r || !r.lyrics) return;
     const finalLyrics = stripTimestamps ? stripLrcTimestamps(r.lyrics) : r.lyrics;
@@ -1266,6 +1268,8 @@ function renderYtdlpResults(results, localTrack) {
 }
 
 function applyYtdlpTags(idx, btnEl = null) {
+    if (typeof isModalRoActive === "function" && isModalRoActive()) return;
+
     const r = YTDLP_RESULTS[idx];
     if (!r || !r.title || !r.artist || !r.album) return;
 
@@ -1417,6 +1421,8 @@ async function searchYtdlpSources(forceRefresh = false) {
 }
 
 async function stageTrackWithYtdlp(idx, btnEl) {
+    if (typeof isModalRoActive === "function" && isModalRoActive()) return;
+
     const r = YTDLP_RESULTS[idx];
     if (!r) return;
 
@@ -1501,6 +1507,8 @@ async function stageTrackWithYtdlp(idx, btnEl) {
 }
 
 function applyProviderTagsOnly(idx, btnEl = null) {
+    if (typeof isModalRoActive === "function" && isModalRoActive()) return;
+
     const r = PROVIDER_RESULTS[idx];
     if (!r) return;
 
@@ -1569,6 +1577,8 @@ function applyProviderTagsOnly(idx, btnEl = null) {
 }
 
 function applyProviderResult(idx) {
+    if (typeof isModalRoActive === "function" && isModalRoActive()) return;
+
     const r = PROVIDER_RESULTS[idx];
     if (!r) return;
 

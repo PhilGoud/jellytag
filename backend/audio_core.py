@@ -521,7 +521,20 @@ def sanitize_lyrics_text(content: str) -> str:
     return out
 
 
+def _is_path_readonly(path_str: str | None) -> bool:
+    if not path_str:
+        return False
+    cur = os.path.abspath(path_str)
+    while cur and cur != "/":
+        if os.path.exists(cur):
+            return not os.access(cur, os.W_OK)
+        cur = os.path.dirname(cur)
+    return not os.access("/", os.W_OK)
+
+
 def write_lrc_file(filepath: str, content: str) -> bool:
+    if _is_path_readonly(filepath):
+        return False
     """Écrit le fichier .lrc (UTF-8) nettoyé à côté de la piste, ou le supprime si vide."""
     if not filepath:
         return False
@@ -542,6 +555,8 @@ def write_lrc_file(filepath: str, content: str) -> bool:
     return True
 
 def delete_lrc_file(filepath: str) -> bool:
+    if _is_path_readonly(filepath):
+        return False
     """Supprime le fichier .lrc associé à la piste s'il existe."""
     lrc_path = find_lrc_file(filepath)
     if not lrc_path:
@@ -627,6 +642,8 @@ def extract_embedded_lyrics(filepath: str) -> str:
     return ""
 
 def write_embedded_lyrics(filepath: str, content: str) -> bool:
+    if _is_path_readonly(filepath):
+        return False
     """Écrit (ou supprime si vide) les paroles nettoyées dans les tags audio (ID3 USLT, Vorbis LYRICS, MP4 ©lyr)."""
     if not filepath or not os.path.isfile(filepath):
         return False
@@ -695,6 +712,8 @@ def has_synced_lyrics(filepath: str) -> bool:
     return is_synced_lyrics(txt)
 
 def write_lyrics(filepath: str, content: str) -> bool:
+    if _is_path_readonly(filepath):
+        return False
     """Écrit (ou supprime si vide) les paroles nettoyées à la fois dans le fichier .lrc et dans les tags audio."""
     clean = sanitize_lyrics_text(content or "")
     if not clean:
@@ -936,6 +955,8 @@ def write_replaygain_tags(
     cue_points: tuple[float, float] | None = None,
     auto_bpm: int = 0,
 ) -> bool:
+    if _is_path_readonly(filepath):
+        return False
     """Écrit REPLAYGAIN_TRACK_GAIN/PEAK, R128_TRACK_GAIN (Opus), CUE points et BPM (si absent) sans réencoder."""
     if not filepath or not os.path.isfile(filepath):
         return False
@@ -1050,6 +1071,8 @@ def has_album_replaygain(filepath: str) -> bool:
     return False
 
 def write_album_replaygain_tags(filepath: str, album_gain: float, album_peak: float) -> bool:
+    if _is_path_readonly(filepath):
+        return False
     """Écrit REPLAYGAIN_ALBUM_GAIN et REPLAYGAIN_ALBUM_PEAK dans les tags sans toucher aux gains de piste."""
     if not filepath or not os.path.isfile(filepath):
         return False
@@ -1989,6 +2012,8 @@ def build_cover_atlas_page(
     return False
 
 def update_tags_and_cover(filepath: str, new_tags: dict, cover_bytes: bytes = None, cover_mime: str = "image/jpeg", remove_cover: bool = False, write_nfo: bool = True):
+    if _is_path_readonly(filepath):
+        return False
     """Édite les tags et la pochette (normalisée en JPEG) sur place + synchronise cover.jpg et album.nfo pour Jellyfin."""
     if cover_bytes and not remove_cover:
         cover_bytes, cover_mime = normalize_cover_to_jpeg(cover_bytes, cover_mime)
@@ -2304,6 +2329,8 @@ def _move_companion_sidecars(old_dir: str, old_stem: str, target_dir: str, new_s
             shutil.move(sc, dc)
 
 def organize_track_file(filepath: str, base_music_dir: str, force_title_case: bool = False, keep_largest_on_conflict: bool = False, preloaded_tags: dict | None = None, write_nfo: bool = True) -> str:
+    if _is_path_readonly(filepath) or _is_path_readonly(base_music_dir):
+        return filepath
     if not os.path.exists(filepath):
         return filepath
     tags = preloaded_tags if preloaded_tags is not None else _read_audio_text_tags(filepath)
@@ -3899,6 +3926,8 @@ def get_artist_photo_info(artist_dir: str | None) -> dict:
     return {"has_photo": False, "filepath": "", "filename": "", "dimensions": "", "hash": ""}
 
 def save_artist_photo(artist_dir: str, image_bytes: bytes, mime: str = "image/jpeg") -> str:
+    if _is_path_readonly(artist_dir):
+        return ""
     """Enregistre folder.jpg (converti en JPEG standard) dans le dossier artiste et supprime les doublons."""
     image_bytes, mime = normalize_cover_to_jpeg(image_bytes, mime)
     os.makedirs(artist_dir, exist_ok=True)
@@ -3916,6 +3945,8 @@ def save_artist_photo(artist_dir: str, image_bytes: bytes, mime: str = "image/jp
     return target_path
 
 def delete_artist_photo(artist_dir: str | None) -> bool:
+    if _is_path_readonly(artist_dir):
+        return False
     """Supprime les fichiers image d'artiste dans le dossier artiste."""
     if not artist_dir or not os.path.isdir(artist_dir):
         return False

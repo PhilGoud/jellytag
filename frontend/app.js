@@ -135,11 +135,21 @@ function initPasswordManagerShield() {
 
     [shieldRoot, tagModal, artistModal].forEach(scanContainer);
 
+    let shieldTimer = null;
+    const queuedRoots = new Set();
+    const flushShield = () => {
+        shieldTimer = null;
+        queuedRoots.forEach(r => scanContainer(r));
+        queuedRoots.clear();
+    };
     const obs = new MutationObserver((mutations) => {
         for (const m of mutations) {
             for (const node of m.addedNodes) {
-                if (node.nodeType === 1) scanContainer(node);
+                if (node.nodeType === 1) queuedRoots.add(node);
             }
+        }
+        if (queuedRoots.size > 0 && !shieldTimer) {
+            shieldTimer = requestAnimationFrame(flushShield);
         }
     });
     [shieldRoot, tagModal, artistModal].filter(Boolean).forEach(target => {

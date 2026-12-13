@@ -121,6 +121,22 @@ def get_artist_photo(
     return FileResponse(info["filepath"], media_type=mime, headers=cache_headers)
 
 
+def _assert_artist_not_readonly(artist_name: str) -> None:
+    clean = (artist_name or "").strip()
+    if not clean:
+        return
+    try:
+        libs = app_state.get_music_libraries() if hasattr(app_state, "get_music_libraries") else []
+        for lib in libs:
+            if lib.get("readonly") or app_state.is_path_readonly(lib.get("path")):
+                root = lib.get("path") or ""
+                if root and app_state.is_path_readonly(os.path.join(root, clean)):
+                    raise HTTPException(status_code=403, detail="Bibliothèque ou dossier artiste en lecture seule (:ro).")
+    except HTTPException:
+        raise
+    except Exception:
+        pass
+
 @router.post("/photo")
 async def save_artist_photo_endpoint(
     artist: str = Form(...),

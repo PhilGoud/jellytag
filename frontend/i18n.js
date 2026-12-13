@@ -15,6 +15,7 @@
         "Déconnexion": "Log out",
         "Retour à la bibliothèque": "Back to library",
         "Enregistrer": "Save",
+        "Lecture seule": "Read-only",
         "Annuler": "Cancel",
         "Annuler (Échap)": "Cancel (Esc)",
         "Valider (Entrée)": "Confirm (Enter)",

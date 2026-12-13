@@ -14,10 +14,9 @@ Deployed via Docker Compose, it centralizes organization, enrichment (tags, Musi
 ## Why Choose Jellytag?
 
 - **All-in-one web & mobile (PWA)**: brings together tag editing, lyrics management (`.lrc` + tags), automatic **ReplayGain**, **BPM** detection, library organization, acoustic deduplication, downloading (`yt-dlp`), and direct sharing from YouTube Music on mobile in your browser.
-- **Multi-library support**:
-- **Fixed libraries (`is_fixed`)**:
-- **Library management & i18n (`10.2`)**: click a library name to rename it inline, remove redundant default-library badges/buttons while keeping automatic fallback, and display "Fixer" ("Lock" in English) when fixed mode is inactive. lock file paths and filenames on dedicated libraries so scans and album edits never move or rename existing files or clean up duplicates/empty files/orphan folders, while still allowing metadata updates, cover/lyrics/NFO edits, and in-place audio replacement (overwriting existing files at their exact path or using a manually set path when absent).
-- **Fixed libraries (`is_fixed`)**: lock file paths and filenames on dedicated libraries so scans and album edits never move or rename existing files while still allowing metadata updates, cover/lyrics/NFO edits, and in-place audio replacement (overwriting existing files at their exact path or using a manually set path when absent). manage multiple distinct music libraries (e.g., *Music*, *Compilations*, *Kids*, *FLAC*), filter KPIs and views on the fly via the dedicated selector, or run **library-scoped scans**.
+- **Multi-library support**: manage multiple distinct music libraries (e.g., *Music*, *Compilations*, *Kids*, *FLAC*), filter KPIs and views on the fly via the dedicated selector, or run **library-scoped scans**.
+- **Fixed libraries (`is_fixed`)**: lock file paths and filenames on dedicated libraries so scans and album edits never move or rename existing files or clean up duplicates/empty files/orphan folders, while still allowing metadata updates, cover/lyrics/NFO edits, and in-place audio replacement (overwriting existing files at their exact path or using a manually set path when absent).
+- **Library management & i18n (`10.2`)**: click a library name to rename it inline, remove redundant default-library badges/buttons while keeping automatic fallback, and display `"Lock"` (`"Fixer"` in French) when fixed mode is inactive.
 - **Native Jellyfin integration**: your audio tags and local files remain the source of truth. Jellytag syncs `album.nfo` and `artist.nfo` (including MusicBrainz UUIDs), manages `folder.jpg` and `cover.jpg`, sends targeted Jellyfin notifications after edits (without triggering full scans that disrupt Symfonium), and includes an automated **Jellyfin library audit** with one-click conflict resolution.
 - **Draft mode & safety**: cover edits (upload, crop, stretch, delete), lyrics, album reviews/ratings, and album edits are written to disk only when clicking **Save** (simple discard on close). Side-by-side **Current vs. New** dual player before replacing any audio file.
 - **ReplayGain normalization, accurate duration/bitrate & lossless streaming**: automatically applies `faststart` to M4A/MP4 files, probes true audio duration via `ffmpeg` (auto-repairing missing/corrupt Xing/VBR headers and misnamed container extensions), and writes track & album **ReplayGain 2.0 / EBU R128** gain and peak tags without re-encoding during scans, imports, downloads, and upgrades.
@@ -157,7 +156,7 @@ Works **without an API key or account** for most sources:
 
 The stack runs 3 containers: **`db`** (`postgres:15`), **`ytdlp-pot`** (`bgutil-ytdlp-pot-provider`, local PO Token generator to avoid 403s), and **`web`** (`philgoud/jellytag:latest`, listening internally on port `1233`).
 
-> **Before starting**: replace `change_me_db_password`, `change_me_admin_password`, and `change_me_random_secret_key`. The `web` container needs **read/write** access to your music folders and `/import`. Keep `./pgdata` and `./cache` for persistence.
+> **Before starting**: replace `change_me_db_password`, `change_me_admin_password`, and `change_me_random_secret_key`. The `web` container needs **read/write** access to writable music folders and `/import` (libraries mounted with `:ro` or marked read-only are protected against writes and deletions). Keep `./pgdata` and `./cache` for persistence.
 >
 > **Jellyfin tip**: mount your music libraries at the same paths used in Jellyfin (and register them under **Files → Music libraries**).
 
@@ -253,4 +252,10 @@ The UI is available at `http://your-server:8000`. On first boot (or after rebuil
 | `YTDLP_COOKIES_FILE` | No | Path to `cookies.txt` | `/tmp/jellytag_covers/cookies.txt` |
 | `YTDLP_QUEUE_MIN_COOLDOWN` / `MAX` | No | Min / max delay (s) between downloads | `4.0` / `7.0` |
 
-**Docker Volumes**: `/music` (and any additional music libraries in R/W), `/import` (source folders), `/tmp/jellytag_covers` (atlas cache, thumbnails & `cookies.txt`).
+**Docker Volumes**: `/music` (and any additional music libraries in R/W or `:ro`), `/import` (source folders), `/tmp/jellytag_covers` (atlas cache, thumbnails & `cookies.txt`).
+
+## Read-Only Libraries (`:ro`) & UI Performance
+
+- **Read-only libraries (`:ro`)**: libraries mounted or flagged as read-only (`readonly` / `:ro`) enforce `HTTP 403` protection on write, tag/cover/lyrics edit, deletion, and targeted import endpoints on the backend while locking editing controls in the UI (tracks, albums, artists, and inline editing).
+- **Active library persistence**: the `?library=<id>` URL query parameter is preserved and restored across navigation and page reloads.
+- **Faster modals & local icons**: Lucide is served locally (`lucide.min.js`) instead of relying on a blocking third-party CDN, icon rendering is scoped to target containers, and secondary tasks (`NFO`, lyrics, DOM observer) are deferred after modal display.

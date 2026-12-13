@@ -251,6 +251,13 @@ function onRenameFieldTypeChange() {
 }
 
 async function applyFieldRename() {
+    if (typeof SELECTED_LIBRARY_ID !== "undefined" && SELECTED_LIBRARY_ID && typeof MUSIC_LIBRARIES_CACHE !== "undefined") {
+        const selLib = (MUSIC_LIBRARIES_CACHE || []).find(l => String(l.id) === String(SELECTED_LIBRARY_ID));
+        if (selLib && selLib.readonly) {
+            showErrorToast("Bibliothèque en lecture seule", "Aucune modification possible sur une bibliothèque :ro.");
+            return;
+        }
+    }
     const field = document.getElementById("rename-field-type")?.value || "genre";
     const sourceVal = (document.getElementById("rename-field-source")?.value || "").trim();
     const targetVal = (document.getElementById("rename-field-target")?.value || "").trim();

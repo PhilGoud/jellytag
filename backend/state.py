@@ -17,6 +17,17 @@ MUSIC_DIR_LOCK = threading.Lock()
 MUSIC_LIBRARIES: list[dict] = []
 
 
+def is_path_readonly(path_str: Optional[str]) -> bool:
+    if not path_str:
+        return False
+    cur = os.path.abspath(path_str)
+    while cur and cur != "/":
+        if os.path.exists(cur):
+            return not os.access(cur, os.W_OK)
+        cur = os.path.dirname(cur)
+    return not os.access("/", os.W_OK)
+
+
 def set_music_libraries(libs: list[dict]) -> str:
     global MUSIC_DIR, TRASH_DIR, MUSIC_LIBRARIES
     cleaned = []
@@ -29,6 +40,8 @@ def set_music_libraries(libs: list[dict]) -> str:
             "name": (item.get("name") or os.path.basename(p) or "Bibliothèque").strip(),
             "path": p,
             "is_default": bool(item.get("is_default", False)),
+            "is_fixed": bool(item.get("is_fixed", False)),
+            "readonly": is_path_readonly(p),
             "sort_order": int(item.get("sort_order", 0)),
         })
     with MUSIC_DIR_LOCK:
@@ -44,7 +57,8 @@ def get_music_libraries_snapshot() -> list[dict]:
     with MUSIC_DIR_LOCK:
         if MUSIC_LIBRARIES:
             return [dict(x) for x in MUSIC_LIBRARIES]
-        return [{"id": 0, "name": "Bibliothèque principale", "path": os.path.abspath(MUSIC_DIR), "is_default": True, "sort_order": 0}]
+        abs_m = os.path.abspath(MUSIC_DIR)
+        return [{"id": 0, "name": "Bibliothèque principale", "path": abs_m, "is_default": True, "is_fixed": False, "readonly": is_path_readonly(abs_m), "sort_order": 0}]
 
 
 def get_music_root_paths() -> list[str]:

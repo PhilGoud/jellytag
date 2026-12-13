@@ -190,6 +190,8 @@ function openArtistModal(artistIdx) {
 
     document.getElementById("artist-results-box").classList.add("hidden");
     document.getElementById("artist-results-list").innerHTML = "";
+    syncArtistReadonlySaveButton(isArtistReadonly(ARTIST_MODAL_NAME));
+    lockArtistReadonlyControls(isArtistReadonly(ARTIST_MODAL_NAME));
     document.getElementById("artist-modal").classList.remove("hidden");
     lucide.createIcons();
 
@@ -210,6 +212,8 @@ function filterTracksFromArtistModal() {
 }
 
 function removeArtistModalPhoto() {
+    if (typeof isArtistReadonly === "function" && isArtistReadonly(ARTIST_MODAL_NAME)) { syncFullArtistModalReadonly(true); return; }
+
     ARTIST_SELECTED_URL = "";
     ARTIST_UPLOADED_FILE = null;
     ARTIST_REMOVE_PHOTO = true;
@@ -356,6 +360,8 @@ function renderArtistSearchResults() {
 }
 
 function selectArtistImageResult(idx) {
+    if (typeof isArtistReadonly === "function" && isArtistReadonly(ARTIST_MODAL_NAME)) return;
+
     const r = ARTIST_SEARCH_RESULTS[idx];
     if (!r || !r.image_url) return;
 
@@ -381,8 +387,166 @@ function selectArtistImageResult(idx) {
     renderArtistSearchResults();
 }
 
+function isArtistReadonly(artistName) {
+    if (!artistName || typeof isTrackReadonly !== "function") return false;
+    const tracks = Array.isArray(ALL_TRACKS) ? ALL_TRACKS : [];
+    const needle = String(artistName).trim().toLowerCase();
+    const matched = tracks.filter(tr => {
+        const a = String(tr.album_artist || tr.artist || "").trim().toLowerCase();
+        const art = String(tr.artist || "").trim().toLowerCase();
+        return a === needle || art === needle;
+    });
+    return matched.length > 0 && matched.every(tr => isTrackReadonly(tr));
+}
+
+function syncArtistReadonlySaveButton(isReadonly) {
+    const btn = document.getElementById("btn-save-artist-photo");
+    if (!btn) return;
+    const labelText = isReadonly
+        ? (typeof t === "function" ? t("Lecture seule") : "Lecture seule")
+        : (typeof t === "function" ? t("Enregistrer folder.jpg") : "Enregistrer folder.jpg");
+    const span = btn.querySelector("span");
+    if (span) {
+        span.textContent = labelText;
+    } else {
+        btn.textContent = labelText;
+    }
+    btn.disabled = Boolean(isReadonly);
+    btn.setAttribute("aria-disabled", isReadonly ? "true" : "false");
+    if (isReadonly) {
+        btn.classList.add("opacity-50", "cursor-not-allowed", "pointer-events-none");
+        btn.classList.remove("hover:bg-blue-500", "active:bg-blue-700");
+        btn.title = labelText;
+    } else {
+        btn.classList.remove("opacity-50", "cursor-not-allowed", "pointer-events-none");
+        btn.classList.add("hover:bg-blue-500", "active:bg-blue-700");
+        btn.removeAttribute("title");
+    }
+}
+
+function syncArtistDestructiveReadonlyButton(isReadonly) {
+    const btn = document.getElementById("btn-remove-artist-photo");
+    if (!btn) return;
+    const roText = typeof t === "function" ? t("Lecture seule") : "Lecture seule";
+    if (!btn.dataset.origHtml) btn.dataset.origHtml = btn.innerHTML;
+    btn.disabled = Boolean(isReadonly);
+    btn.setAttribute("aria-disabled", isReadonly ? "true" : "false");
+    btn.classList.toggle("opacity-50", Boolean(isReadonly));
+    btn.classList.toggle("cursor-not-allowed", Boolean(isReadonly));
+    btn.classList.toggle("pointer-events-none", Boolean(isReadonly));
+    const span = btn.querySelector("span");
+    if (isReadonly) {
+        btn.title = roText;
+        if (span) span.textContent = roText;
+    } else {
+        btn.removeAttribute("title");
+        if (btn.dataset.origHtml) btn.innerHTML = btn.dataset.origHtml;
+        const _am = document.getElementById("artist-modal"); if (typeof renderIcons === "function") renderIcons(_am); else if (typeof lucide !== "undefined" && lucide.createIcons) lucide.createIcons();
+    }
+}
+function syncFullArtistModalReadonly(isReadonly) {
+    const ro = Boolean(isReadonly);
+    const roText = typeof t === "function" ? t("Lecture seule") : "Lecture seule";
+    const modal = document.getElementById("artist-modal");
+    if (modal) {
+        modal.querySelectorAll("input, textarea, select").forEach(el => {
+            if (el.tagName === "TEXTAREA" || el.tagName === "INPUT") {
+                el.readOnly = ro;
+                el.setAttribute("aria-readonly", ro ? "true" : "false");
+            }
+            if (el.tagName === "SELECT") {
+                el.disabled = ro;
+                el.setAttribute("aria-disabled", ro ? "true" : "false");
+            }
+            el.classList.toggle("opacity-60", ro);
+            el.classList.toggle("cursor-not-allowed", ro);
+        });
+    }
+    const remBtn = document.getElementById("btn-remove-artist-photo");
+    if (remBtn) {
+        if (!remBtn.dataset.origHtml) remBtn.dataset.origHtml = remBtn.innerHTML;
+        remBtn.disabled = ro;
+        remBtn.setAttribute("aria-disabled", ro ? "true" : "false");
+        remBtn.classList.toggle("opacity-50", ro);
+        remBtn.classList.toggle("cursor-not-allowed", ro);
+        remBtn.classList.toggle("pointer-events-none", ro);
+        if (ro) {
+            remBtn.title = roText;
+            const span = remBtn.querySelector("span");
+            if (span) span.textContent = roText;
+        } else {
+            remBtn.removeAttribute("title");
+            if (remBtn.dataset.origHtml) remBtn.innerHTML = remBtn.dataset.origHtml;
+            const _am = document.getElementById("artist-modal"); if (typeof renderIcons === "function") renderIcons(_am); else if (typeof lucide !== "undefined" && lucide.createIcons) lucide.createIcons();
+        }
+    }
+}
+
+function lockArtistReadonlyControls(ro) {
+    const roText = typeof t === "function" ? t("Lecture seule") : "Lecture seule";
+    const modal = document.getElementById("artist-modal");
+    if (!modal) return;
+
+    modal.querySelectorAll("input, textarea, select").forEach(el => {
+        if (el.type === "hidden") return;
+        if (el.tagName === "TEXTAREA" || el.tagName === "INPUT") {
+            el.readOnly = ro;
+            el.disabled = ro;
+            el.setAttribute("aria-readonly", ro ? "true" : "false");
+            el.setAttribute("aria-disabled", ro ? "true" : "false");
+        } else if (el.tagName === "SELECT") {
+            el.disabled = ro;
+            el.setAttribute("aria-disabled", ro ? "true" : "false");
+        }
+        el.classList.toggle("opacity-50", ro);
+        el.classList.toggle("cursor-not-allowed", ro);
+    });
+
+    modal.querySelectorAll("button").forEach(btn => {
+        const onclickAttr = btn.getAttribute("onclick") || "";
+        if (btn.id === "btn-close-artist-modal" || btn.id === "btn-cancel-artist-modal" || onclickAttr.includes("closeArtistModal") || onclickAttr.includes("filterTracksFromArtistModal")) {
+            btn.disabled = false;
+            btn.removeAttribute("aria-disabled");
+            btn.classList.remove("opacity-50", "cursor-not-allowed", "pointer-events-none");
+            return;
+        }
+        const h = onclickAttr + " " + (btn.id || "");
+        if (h.includes("searchArtistImages") || h.includes("searchArtistDiscography")) return;
+
+        if (btn.dataset.roAppliedState === (ro ? "1" : "0")) return;
+        btn.dataset.roAppliedState = ro ? "1" : "0";
+        if (!btn.dataset.roOrigHtml) btn.dataset.roOrigHtml = btn.innerHTML;
+        btn.disabled = ro;
+        btn.setAttribute("aria-disabled", ro ? "true" : "false");
+        btn.classList.toggle("opacity-50", ro);
+        btn.classList.toggle("cursor-not-allowed", ro);
+        btn.classList.toggle("pointer-events-none", ro);
+        if (ro) {
+            btn.title = roText;
+            const span = btn.querySelector("span");
+            if (span) span.textContent = roText;
+        } else {
+            btn.removeAttribute("title");
+            if (btn.dataset.roOrigHtml) btn.innerHTML = btn.dataset.roOrigHtml;
+            const _am = document.getElementById("artist-modal"); if (typeof renderIcons === "function") renderIcons(_am); else if (typeof lucide !== "undefined" && lucide.createIcons) lucide.createIcons();
+        }
+    });
+
+    modal.querySelectorAll('[id*="results"], [id*="candidates"], [id*="images"]').forEach(box => {
+        if (box.id && !box.id.startsWith("btn-") && box.id !== "artist-modal-albums") {
+            box.classList.toggle("opacity-45", ro);
+            box.classList.toggle("pointer-events-none", ro);
+            box.setAttribute("aria-disabled", ro ? "true" : "false");
+        }
+    });
+}
+
 async function saveArtistModalPhoto() {
     if (!ARTIST_MODAL_NAME) return;
+    if (isArtistReadonly(ARTIST_MODAL_NAME)) {
+        syncArtistReadonlySaveButton(true);
+        return;
+    }
 
     if (!ARTIST_REMOVE_PHOTO && !ARTIST_UPLOADED_FILE && !ARTIST_SELECTED_URL) {
         closeArtistModal();
@@ -522,12 +686,16 @@ function renderArtistDiscographyResults() {
 }
 
 function openDiscographyRelease(idx) {
+    if (typeof isArtistReadonly === "function" && isArtistReadonly(ARTIST_MODAL_NAME)) return;
+
     const r = ARTIST_DISCOGRAPHY_RESULTS[idx];
     if (!r) return;
     openAlbumFromArtistModal(r);
 }
 
 async function openAlbumFromArtistModal(release) {
+    if (typeof isArtistReadonly === "function" && isArtistReadonly(ARTIST_MODAL_NAME)) return;
+
     const albumName = (release?.album || "").trim();
     const artistName = (ARTIST_MODAL_NAME || release?.album_artist || release?.artist || "").trim();
     if (!albumName) return;

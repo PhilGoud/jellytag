@@ -929,7 +929,7 @@ def _sync_libs(db: Session):
 def list_music_libraries(user: str = Depends(app_state.verify_token), db: Session = Depends(database.get_db)):
     rows = _sync_libs(db)
     cnts = dict(db.execute(text("SELECT library_id, count(*) FROM tracks WHERE library_id IS NOT NULL GROUP BY library_id")).fetchall())
-    return [{"id": r.id, "name": r.name, "path": r.path, "is_default": bool(r.is_default), "is_fixed": bool(getattr(r, "is_fixed", False)), "exists": os.path.isdir(r.path), "track_count": int(cnts.get(r.id, 0))} for r in rows]
+    return [{"id": r.id, "name": r.name, "path": r.path, "is_default": bool(r.is_default), "is_fixed": bool(getattr(r, "is_fixed", False)), "readonly": app_state.is_path_readonly(r.path), "exists": os.path.isdir(r.path), "track_count": int(cnts.get(r.id, 0))} for r in rows]
 
 @router.post("/libraries")
 def create_music_library(payload: MusicLibraryCreate, background_tasks: BackgroundTasks, user: str = Depends(app_state.verify_token), db: Session = Depends(database.get_db)):
@@ -1022,6 +1022,7 @@ def add_import_source(
     user: str = Depends(app_state.verify_token),
     db: Session = Depends(database.get_db),
 ):
+    _assert_library_not_readonly(getattr(src, "target_library_id", None))
     existing = db.query(models.ImportSource).filter_by(path=src.path).first()
     if existing:
         existing.target_library_id = src.target_library_id
@@ -1235,6 +1236,8 @@ async def get_tasks_status(
 
 
 def _cleanup_empty_source_subdirs(file_dir: str, source_root: str):
+    if app_state.is_path_readonly(source_root) or app_state.is_path_readonly(file_dir):
+        return
     root_abs = os.path.abspath(source_root)
     cur = os.path.abspath(file_dir)
     while cur.startswith(root_abs + os.sep) and cur != root_abs:
@@ -1354,8 +1357,9 @@ def run_scan_job(force_rebuild: bool = False, organize: bool = True, imported_ma
 
             _pre_li = file_lib_map.get(orig_filepath) or app_state.resolve_music_library_for_path(orig_filepath)
             _pre_fixed = bool(_pre_li and _pre_li.get("is_fixed"))
+            _pre_ro = bool((_pre_li and _pre_li.get("readonly")) or app_state.is_path_readonly(orig_filepath))
             if st_stat.st_size == 0:
-                if not _pre_fixed:
+                if not _pre_fixed and not _pre_ro:
                     try:
                         os.remove(orig_filepath)
                         stem_no_ext = os.path.splitext(orig_filepath)[0]
@@ -2158,6 +2162,19 @@ def _run_uploaded_files_job(staging_dir: str, uploaded_files: list[str], dest_ro
         shutil.rmtree(staging_dir, ignore_errors=True)
 
 
+def _assert_library_not_readonly(library_id) -> None:
+    if library_id is None or str(library_id).strip() == "":
+        return
+    try:
+        libs = app_state.get_music_libraries() if hasattr(app_state, "get_music_libraries") else []
+        for l in libs:
+            if str(l.get("id")) == str(library_id) and (l.get("readonly") or app_state.is_path_readonly(l.get("path"))):
+                raise HTTPException(status_code=403, detail="Bibliothèque cible en lecture seule (:ro).")
+    except HTTPException:
+        raise
+    except Exception:
+        pass
+
 @router.post("/import/upload")
 async def upload_audio_or_zip(
     background_tasks: BackgroundTasks,
@@ -2169,6 +2186,7 @@ async def upload_audio_or_zip(
     import shutil
     import tempfile
     import zipfile
+    _assert_library_not_readonly(target_library_id)
 
     if app_state.TASK_STATUS["import"]["running"] or app_state.TASK_STATUS["scan"]["running"]:
         raise HTTPException(status_code=409, detail="Une importation ou un scan est déjà en cours.")

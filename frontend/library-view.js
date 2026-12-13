@@ -1,3 +1,22 @@
+function isTrackRoRow(trackObj) {
+    if (typeof isTrackReadonly === "function") return Boolean(isTrackReadonly(trackObj));
+    if (!trackObj || typeof trackObj !== "object") return false;
+    const libs = (typeof MUSIC_LIBRARIES_CACHE !== "undefined" && Array.isArray(MUSIC_LIBRARIES_CACHE)) ? MUSIC_LIBRARIES_CACHE : [];
+    const roLibs = libs.filter(l => Boolean(l && l.readonly));
+    if (trackObj.library_id !== null && trackObj.library_id !== undefined) {
+        const hit = libs.find(l => Number(l.id) === Number(trackObj.library_id));
+        if (hit) return Boolean(hit.readonly);
+    }
+    const fp = String(trackObj.filepath || trackObj.path || "");
+    if (fp && roLibs.length) {
+        return roLibs.some(l => {
+            const base = String(l.path || "").replace(/\/+$/, "");
+            return base && (fp === base || fp.startsWith(base + "/"));
+        });
+    }
+    return false;
+}
+
 function _isFixedTrackInline(t) {
     if (typeof isTrackInFixedLibrary === "function") return isTrackInFixedLibrary(t);
     const libs = (typeof MUSIC_LIBRARIES_CACHE !== "undefined" && Array.isArray(MUSIC_LIBRARIES_CACHE)) ? MUSIC_LIBRARIES_CACHE : [];
@@ -8,13 +27,47 @@ function _isFixedTrackInline(t) {
     const normFp = String(fp).replace(/\\/g, "/");
     return libs.some(l => l.is_fixed && l.path && (normFp === String(l.path).replace(/\\/g, "/") || normFp.startsWith(String(l.path).replace(/\\/g, "/").replace(/\/+$/, "") + "/")));
 }
+function _resolveTrackLibrary(trackObj) {
+    if (!trackObj || typeof trackObj !== "object") return null;
+    const libs = (typeof MUSIC_LIBRARIES_CACHE !== "undefined" && Array.isArray(MUSIC_LIBRARIES_CACHE)) ? MUSIC_LIBRARIES_CACHE : [];
+    if (!libs.length) return null;
+    if (trackObj.library_id !== null && trackObj.library_id !== undefined) {
+        const byId = libs.find(l => Number(l.id) === Number(trackObj.library_id));
+        if (byId) return byId;
+    }
+    const fp = String(trackObj.filepath || trackObj.path || "").replace(/\\/g, "/");
+    if (!fp) return null;
+    const sorted = [...libs].filter(l => l && l.path).sort((a, b) => String(b.path).length - String(a.path).length);
+    for (const l of sorted) {
+        const base = String(l.path).replace(/\\/g, "/").replace(/\/+$/, "");
+        if (base && (fp === base || fp.startsWith(base + "/"))) return l;
+    }
+    if (SELECTED_LIBRARY_ID) {
+        const selected = libs.find(l => String(l.id) === String(SELECTED_LIBRARY_ID));
+        if (selected) return selected;
+    }
+    return null;
+}
+
+function _pathLibraryBadgeHtml(trackObj) {
+    const lib = _resolveTrackLibrary(trackObj);
+    if (!lib) return "";
+    const ro = Boolean(lib.readonly) || (typeof isTrackRoRow === "function" && isTrackRoRow(trackObj));
+    const libName = escapeHtml(lib.name || lib.path || "");
+    const roBadge = ro
+        ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-sans font-semibold bg-sky-500/20 text-sky-300 border border-sky-500/30 shrink-0">RO</span>`
+        : "";
+    return `<span class="inline-flex items-center gap-1 shrink-0 mr-1.5"><span class="px-1.5 py-0.5 rounded text-[10px] font-sans bg-slate-800 text-slate-300 border border-slate-700/80">${libName}</span>${roBadge}</span>`;
+}
+
 function _inlinePathHtml(t, extraClass = "") {
     const fp = (t && t.filepath) || "";
     const safe = escapeHtml(fp);
-    if (!_isFixedTrackInline(t)) {
-        return `<span class="${extraClass}" title="${safe}">${safe}</span>`;
-    }
-    return `<span class="inline-flex items-center gap-1 min-w-0 ${extraClass}" title="${safe} (Bibliothèque fixe : écrasement sur place si existant)"><i data-lucide="lock" class="w-3 h-3 text-amber-400 shrink-0"></i><span class="truncate">${safe}</span></span>`;
+    const libPrefix = _pathLibraryBadgeHtml(t);
+    const lockHtml = _isFixedTrackInline(t)
+        ? `<i data-lucide="lock" class="w-3 h-3 text-amber-400 shrink-0" title="Bibliothèque fixe : écrasement sur place si existant"></i>`
+        : "";
+    return `<span class="inline-flex items-center gap-1 min-w-0 ${extraClass}" title="${safe}">${libPrefix}${lockHtml}<span class="truncate">${safe}</span></span>`;
 }
 
 // --- BIBLIOTHÈQUE, VUES (PISTES / ALBUMS / ARTISTES), KPI, RECHERCHE & ATLAS ---
@@ -22,7 +75,34 @@ function _inlinePathHtml(t, extraClass = "") {
 let ALL_TRACKS = [];
 let CURRENT_VIEW = "tracks";      // tracks | albums | artists
 let MISSING_FILTER = "all";       // all | missing_title | missing_artist | missing_album | missing_year | missing_genre | missing_cover | low_cover | low_quality
-let SELECTED_LIBRARY_ID = "";
+const LIBRARY_STORAGE_KEY = "jellytag_selected_library_id";
+function _readLibraryIdFromUrl() {
+    try {
+        if (typeof window === "undefined" || !window.location) return null;
+        const params = new URLSearchParams(window.location.search || "");
+        if (!params.has("library")) return null;
+        return String(params.get("library") || "").trim();
+    } catch (_) {
+        return null;
+    }
+}
+function _writeLibraryIdToUrl(val) {
+    try {
+        if (typeof window === "undefined" || !window.location || !window.history || !window.history.replaceState) return;
+        const url = new URL(window.location.href);
+        const clean = String(val || "").trim();
+        if (clean) {
+            url.searchParams.set("library", clean);
+        } else {
+            url.searchParams.delete("library");
+        }
+        window.history.replaceState(window.history.state, "", url.toString());
+    } catch (_) {}
+}
+const _urlLibInit = _readLibraryIdFromUrl();
+let SELECTED_LIBRARY_ID = (_urlLibInit !== null)
+    ? _urlLibInit
+    : ((typeof localStorage !== "undefined" && localStorage.getItem(LIBRARY_STORAGE_KEY)) || "");
 
 let SEARCH_DEBOUNCE_TIMER = null;
 let LIBRARY_FETCH_CONTROLLER = null;
@@ -249,6 +329,13 @@ function syncLibraryFilterDropdown() {
 
 async function setSelectedLibraryFilter(val) {
     SELECTED_LIBRARY_ID = String(val || "").trim();
+    _writeLibraryIdToUrl(SELECTED_LIBRARY_ID);
+    try {
+        if (typeof localStorage !== "undefined") {
+            if (SELECTED_LIBRARY_ID) localStorage.setItem(LIBRARY_STORAGE_KEY, SELECTED_LIBRARY_ID);
+            else localStorage.removeItem(LIBRARY_STORAGE_KEY);
+        }
+    } catch (_) {}
     EDITING_TRACK_ID = null;
     TRACKS_DISPLAY_LIMIT = 200;
     CARDS_DISPLAY_LIMIT = 240;
@@ -649,12 +736,43 @@ function bindInlineRowAutocomplete(trackId, prefix = "d") {
     });
 }
 
+function applyInlineReadonlyState(trackId, prefix = "d") {
+    const tr = (typeof ALL_TRACKS !== "undefined" && Array.isArray(ALL_TRACKS))
+        ? ALL_TRACKS.find(x => String(x.id) === String(trackId))
+        : null;
+    const ro = isTrackRoRow(tr);
+    for (const field of ["track", "title", "artist", "album", "year"]) {
+        const el = document.getElementById(`${prefix}-inline-${field}-${trackId}`);
+        if (!el) continue;
+        el.readOnly = ro;
+        el.disabled = ro;
+        el.setAttribute("aria-readonly", ro ? "true" : "false");
+        el.setAttribute("aria-disabled", ro ? "true" : "false");
+        el.classList.toggle("opacity-60", ro);
+        el.classList.toggle("cursor-not-allowed", ro);
+        el.classList.toggle("bg-slate-900/60", ro);
+    }
+    const saveBtn = document.getElementById(`${prefix}-inline-save-btn-${trackId}`);
+    if (saveBtn) {
+        const roTitle = (typeof window.t === "function") ? window.t("Lecture seule") : "Lecture seule";
+        saveBtn.disabled = ro;
+        saveBtn.setAttribute("aria-disabled", ro ? "true" : "false");
+        saveBtn.classList.toggle("opacity-50", ro);
+        saveBtn.classList.toggle("cursor-not-allowed", ro);
+        saveBtn.classList.toggle("pointer-events-none", ro);
+        if (ro) saveBtn.title = roTitle;
+    }
+    return ro;
+}
+
 function startInlineEdit(trackId, focusField = "title", prefix = "d") {
     if (EDITING_TRACK_ID === trackId) return;
     closeTagAutocomplete();
     EDITING_TRACK_ID = trackId;
     renderLibrary();
     setTimeout(() => {
+        const isRo = applyInlineReadonlyState(trackId, prefix);
+        if (isRo) return;
         bindInlineRowAutocomplete(trackId, prefix);
         const input = document.getElementById(`${prefix}-inline-${focusField}-${trackId}`);
         if (input) {
@@ -812,9 +930,11 @@ async function renderLibrary(options = {}) {
     if (ALBUM_FILTER_TRACK_IDS && ALBUM_FILTER_TRACK_IDS.size > 0) {
         params.set("track_ids", [...ALBUM_FILTER_TRACK_IDS].join(","));
     }
-    if (typeof ensureMusicLibrariesLoaded === "function") {
+    if (typeof MUSIC_LIBRARIES_CACHE !== "undefined" && Array.isArray(MUSIC_LIBRARIES_CACHE) && MUSIC_LIBRARIES_CACHE.length > 0) {
+        if (typeof syncLibraryFilterDropdown === "function") syncLibraryFilterDropdown();
+    } else if (typeof ensureMusicLibrariesLoaded === "function") {
         await ensureMusicLibrariesLoaded();
-        syncLibraryFilterDropdown();
+        if (typeof syncLibraryFilterDropdown === "function") syncLibraryFilterDropdown();
     }
     if (SELECTED_LIBRARY_ID) params.set("library_id", SELECTED_LIBRARY_ID);
     if (CURRENT_VIEW === "tracks") {
@@ -1041,10 +1161,13 @@ async function renderLibrary(options = {}) {
                                     class="py-2 px-2.5 rounded-lg bg-slate-800/90 text-slate-300 border border-slate-700/80 flex items-center justify-center">
                                     <i data-lucide="mic-2" class="w-3.5 h-3.5"></i>
                                 </button>` : ""}
-                                <button onclick="deleteTrackFromLibrary(${t.id}, false, this)" title="Supprimer"
+                                ${isTrackRoRow(t) ? `<button type="button" disabled aria-disabled="true" title="${typeof t === "function" ? "" : (typeof window.t === "function" ? window.t("Lecture seule") : "Lecture seule")}"
+                                    class="py-2 px-2.5 rounded-lg bg-slate-800/70 text-slate-500 border border-slate-700/60 opacity-50 cursor-not-allowed pointer-events-none flex items-center justify-center">
+                                    <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+                                </button>` : `<button onclick="deleteTrackFromLibrary(${t.id}, false, this)" title="Supprimer"
                                     class="py-2 px-2.5 rounded-lg bg-red-600/20 active:bg-red-600 text-red-400 border border-red-500/30 flex items-center justify-center">
                                     <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                                </button>
+                                </button>`}
                             </div>
                         </div>`;
                     }
@@ -1163,7 +1286,7 @@ async function renderLibrary(options = {}) {
                             <td colspan="11" class="py-1.5 px-3">
                                 <div class="flex items-center gap-2 font-mono min-w-0">
                                     <i data-lucide="folder-open" class="w-3.5 h-3.5 text-slate-500 shrink-0"></i>
-                                    <span class="inline-flex items-center gap-1 min-w-0 select-all text-slate-400" title="${escapeHtml(t.filepath || '')}">${_isFixedTrackInline(t) ? `<i data-lucide="lock" class="w-3 h-3 text-amber-400 shrink-0" title="Bibliothèque fixe"></i>` : ``}<span class="truncate">${escapeHtml(t.filepath || '')}</span></span>
+                                    <span class="inline-flex items-center gap-1 min-w-0 select-all text-slate-400" title="${escapeHtml(t.filepath || '')}">${_pathLibraryBadgeHtml(t)}${_isFixedTrackInline(t) ? `<i data-lucide="lock" class="w-3 h-3 text-amber-400 shrink-0" title="Bibliothèque fixe"></i>` : ``}<span class="truncate">${escapeHtml(t.filepath || '')}</span></span>
                                 </div>
                             </td>
                         </tr>`;
@@ -1233,10 +1356,13 @@ async function renderLibrary(options = {}) {
                                     class="p-1.5 rounded-lg bg-blue-600/20 hover:bg-blue-600 text-blue-400 hover:text-white border border-blue-500/30 transition inline-flex items-center">
                                     <i data-lucide="sliders" class="w-3.5 h-3.5"></i>
                                 </button>
-                                <button onclick="deleteTrackFromLibrary(${t.id}, false, this)" title="Supprimer définitivement le fichier"
+                                ${isTrackRoRow(t) ? `<button type="button" disabled aria-disabled="true" title="${typeof window.t === "function" ? window.t("Lecture seule") : "Lecture seule"}"
+                                    class="p-1.5 rounded-lg bg-slate-800/70 text-slate-500 border border-slate-700/60 opacity-50 cursor-not-allowed pointer-events-none transition inline-flex items-center">
+                                    <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+                                </button>` : `<button onclick="deleteTrackFromLibrary(${t.id}, false, this)" title="Supprimer définitivement le fichier"
                                     class="p-1.5 rounded-lg bg-red-600/20 hover:bg-red-600 text-red-400 hover:text-white border border-red-500/30 transition inline-flex items-center">
                                     <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                                </button>
+                                </button>`}
                             </td>
                         </tr>`;
                     }
@@ -1451,6 +1577,8 @@ async function renderLibrary(options = {}) {
 }
 
 async function saveInlineTrack(trackId, prefix = "d") {
+    if (applyInlineReadonlyState(trackId, prefix)) return;
+
     if (!trackId) return;
     const existingTrack = ALL_TRACKS.find(x => x.id === Number(trackId)) || TRACKS_VIEW_LIST.find(x => x.id === Number(trackId));
     const track_number = document.getElementById(`${prefix}-inline-track-${trackId}`).value;

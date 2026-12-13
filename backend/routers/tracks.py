@@ -759,6 +759,22 @@ def search_by_audio_fingerprint(
         raise HTTPException(status_code=500, detail=f"Erreur AcoustID : {e}")
 
 
+def _assert_track_not_readonly(track_row) -> None:
+    if not track_row:
+        return
+    fp = getattr(track_row, "filepath", None) or (track_row.get("filepath") if isinstance(track_row, dict) else None)
+    lib_id = getattr(track_row, "library_id", None) if not isinstance(track_row, dict) else track_row.get("library_id")
+    if app_state.is_path_readonly(fp):
+        raise HTTPException(status_code=403, detail="Bibliothèque ou fichier en lecture seule (:ro).")
+    try:
+        libs = app_state.get_music_libraries() if hasattr(app_state, "get_music_libraries") else []
+        if lib_id is not None and any(int(l.get("id", -1)) == int(lib_id) and (l.get("readonly") or app_state.is_path_readonly(l.get("path"))) for l in libs):
+            raise HTTPException(status_code=403, detail="Bibliothèque en lecture seule (:ro).")
+    except HTTPException:
+        raise
+    except Exception:
+        pass
+
 @router.patch("/{track_id}")
 def update_track(
     track_id: int,
@@ -1159,6 +1175,7 @@ async def upload_track_cover(
     db: Session = Depends(database.get_db),
 ):
     track = resolve_track_for_edit(db, track_id, filepath)
+    _assert_track_not_readonly(track)
     if not track or not os.path.exists(track.filepath):
         raise HTTPException(status_code=404, detail="Fichier introuvable sur le disque")
     old_cover_hash = track.cover_hash or ""
@@ -1420,6 +1437,7 @@ def soft_delete_track(
     db: Session = Depends(database.get_db),
 ):
     track = db.query(models.TrackCache).filter_by(id=track_id).first()
+    _assert_track_not_readonly(track)
     if not track:
         raise HTTPException(status_code=404, detail="Piste introuvable")
 
@@ -1526,6 +1544,7 @@ def delete_track_file(
     db: Session = Depends(database.get_db),
 ):
     track = db.query(models.TrackCache).filter_by(id=track_id).first()
+    _assert_track_not_readonly(track)
     if not track:
         raise HTTPException(status_code=404, detail="Piste introuvable")
 
