@@ -1,3 +1,21 @@
+function isTrackInFixedLibrary(trackOrPath) {
+    const libs = (typeof MUSIC_LIBRARIES_CACHE !== "undefined" && Array.isArray(MUSIC_LIBRARIES_CACHE)) ? MUSIC_LIBRARIES_CACHE : [];
+    const fp = typeof trackOrPath === "string" ? trackOrPath : (trackOrPath && trackOrPath.filepath) || "";
+    const libId = (trackOrPath && typeof trackOrPath === "object") ? trackOrPath.library_id : null;
+    if (libId != null) {
+        const byId = libs.find(l => Number(l.id) === Number(libId));
+        if (byId && byId.is_fixed) return true;
+    }
+    if (!fp) return false;
+    const normFp = String(fp).replace(/\\/g, "/");
+    return libs.some(l => l.is_fixed && l.path && (normFp === String(l.path).replace(/\\/g, "/") || normFp.startsWith(String(l.path).replace(/\\/g, "/").replace(/\/+$/, "") + "/")));
+}
+function renderLockedPathHtml(fp, isFixed) {
+    const safeFp = escapeHtml(fp || "");
+    if (!isFixed) return `<span class="truncate select-all min-w-0" title="${safeFp}">${safeFp}</span>`;
+    return `<span class="inline-flex items-center gap-1 min-w-0" title="${safeFp} (Bibliothèque fixe : écrasement sur place si existant)"><i data-lucide="lock" class="w-3 h-3 text-amber-400 shrink-0"></i><span class="truncate select-all">${safeFp}</span></span>`;
+}
+
 // --- MODALE D'ÉDITION PISTE / ALBUM, TRACKLISTS API & DROPZONE POCHETTE ---
 
 let MUSIC_LIBRARIES_CACHE = [];
@@ -913,8 +931,9 @@ async function openTagModal(trackId, options = {}) {
     document.getElementById("modal-track-id").value = t.id;
     const fpEl = document.getElementById("modal-filepath");
     if (fpEl) {
-        fpEl.textContent = t.filepath || "";
-        fpEl.title = t.filepath || "";
+        const fixedNow = isTrackInFixedLibrary(t);
+        fpEl.innerHTML = renderLockedPathHtml(t.filepath || "", fixedNow);
+        if (typeof renderIcons === "function" && fpEl.parentElement) renderIcons(fpEl.parentElement);
     }
     const audioEl = document.getElementById("modal-audio-player");
     if (audioEl) {

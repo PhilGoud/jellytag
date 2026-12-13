@@ -17,6 +17,16 @@ from .system import notify_jellyfin_paths_updated
 from .tracks import heal_track_filepath, is_music_mount_alive, resolve_track_for_edit
 router = APIRouter(prefix="/api/albums", tags=["albums"])
 
+def _is_fixed_library_path(fp: str) -> bool:
+    abs_fp = os.path.abspath(fp or "")
+    for lib in app_state.get_music_libraries_snapshot():
+        if bool(lib.get("is_fixed")) and lib.get("path"):
+            root = os.path.abspath(lib["path"]).rstrip("/") + "/"
+            if abs_fp.startswith(root) or abs_fp == os.path.abspath(lib["path"]):
+                return True
+    return False
+
+
 
 class AlbumNfoLookupRequest(BaseModel):
     track_ids: list[int] = []
@@ -158,7 +168,7 @@ def merge_albums(
         )
         old_filepath = track.filepath
         incoming_size = os.path.getsize(old_filepath)
-        new_path = audio_core.organize_track_file(
+        new_path = track.filepath if _is_fixed_library_path(track.filepath) else audio_core.organize_track_file(
             old_filepath,
             app_state.MUSIC_DIR,
             force_title_case=False,
@@ -421,7 +431,7 @@ async def update_album_batch(
         t_lib_a = app_state.get_music_library_by_id(target_library_id) if target_library_id else None
         c_lib_a = app_state.resolve_music_library_for_path(old_filepath)
         eff_root_a = t_lib_a["path"] if t_lib_a else c_lib_a["path"]
-        new_filepath = audio_core.organize_track_file(
+        new_filepath = track.filepath if _is_fixed_library_path(track.filepath) else audio_core.organize_track_file(
             old_filepath,
             eff_root_a,
             force_title_case=False,

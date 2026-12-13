@@ -3,7 +3,7 @@
 [![Docker Hub](https://img.shields.io/docker/v/philgoud/jellytag?label=Docker%20Hub&logo=docker&color=2496ED)](https://hub.docker.com/r/philgoud/jellytag)
 [![GitHub](https://img.shields.io/github/v/tag/PhilGoud/jellytag?label=GitHub&logo=github)](https://github.com/PhilGoud/jellytag)
 
-**Jellytag** (`philgoud/jellytag:latest` / `philgoud/jellytag:V10`) is a self-hosted web (**PWA**) music management, quality control, and metadata editing application built for **Jellyfin**.
+**Jellytag** (`philgoud/jellytag:latest` / `philgoud/jellytag:10.1`) is a self-hosted web (**PWA**) music management, quality control, and metadata editing application built for **Jellyfin**.
 
 Deployed via Docker Compose, it centralizes organization, enrichment (tags, MusicBrainz UUIDs, BPM, cover art, `.lrc` lyrics, **ReplayGain**), direct **Jellyfin** API synchronization, acoustic deduplication, and audio upgrades across your libraries (`MP3`, `FLAC`, `M4A`, `AAC`, `OGG`, `OPUS`, `WAV`), while keeping strict consistency with Jellyfin (`album.nfo`, `artist.nfo`, embedded covers + `cover.jpg`, `.lrc` files, and `folder.jpg`).
 
@@ -14,7 +14,8 @@ Deployed via Docker Compose, it centralizes organization, enrichment (tags, Musi
 ## Why Choose Jellytag?
 
 - **All-in-one web & mobile (PWA)**: brings together tag editing, lyrics management (`.lrc` + tags), automatic **ReplayGain**, **BPM** detection, library organization, acoustic deduplication, downloading (`yt-dlp`), and direct sharing from YouTube Music on mobile in your browser.
-- **Multi-library support**: manage multiple distinct music libraries (e.g., *Music*, *Compilations*, *Kids*, *FLAC*), filter KPIs and views on the fly via the dedicated selector, or run **library-scoped scans**.
+- **Multi-library support**:
+- **Fixed libraries (`is_fixed`)**: lock file paths and filenames on dedicated libraries so scans and album edits never move or rename existing files while still allowing metadata updates, cover/lyrics/NFO edits, and in-place audio replacement (overwriting existing files at their exact path or using a manually set path when absent). manage multiple distinct music libraries (e.g., *Music*, *Compilations*, *Kids*, *FLAC*), filter KPIs and views on the fly via the dedicated selector, or run **library-scoped scans**.
 - **Native Jellyfin integration**: your audio tags and local files remain the source of truth. Jellytag syncs `album.nfo` and `artist.nfo` (including MusicBrainz UUIDs), manages `folder.jpg` and `cover.jpg`, sends targeted Jellyfin notifications after edits (without triggering full scans that disrupt Symfonium), and includes an automated **Jellyfin library audit** with one-click conflict resolution.
 - **Draft mode & safety**: cover edits (upload, crop, stretch, delete), lyrics, album reviews/ratings, and album edits are written to disk only when clicking **Save** (simple discard on close). Side-by-side **Current vs. New** dual player before replacing any audio file.
 - **ReplayGain normalization, accurate duration/bitrate & lossless streaming**: automatically applies `faststart` to M4A/MP4 files, probes true audio duration via `ffmpeg` (auto-repairing missing/corrupt Xing/VBR headers and misnamed container extensions), and writes track & album **ReplayGain 2.0 / EBU R128** gain and peak tags without re-encoding during scans, imports, downloads, and upgrades.

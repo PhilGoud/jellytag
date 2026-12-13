@@ -1,3 +1,22 @@
+function _isFixedTrackInline(t) {
+    if (typeof isTrackInFixedLibrary === "function") return isTrackInFixedLibrary(t);
+    const libs = (typeof MUSIC_LIBRARIES_CACHE !== "undefined" && Array.isArray(MUSIC_LIBRARIES_CACHE)) ? MUSIC_LIBRARIES_CACHE : [];
+    const fp = (t && t.filepath) || "";
+    const libId = t && t.library_id;
+    if (libId != null && libs.some(l => Number(l.id) === Number(libId) && l.is_fixed)) return true;
+    if (!fp) return false;
+    const normFp = String(fp).replace(/\\/g, "/");
+    return libs.some(l => l.is_fixed && l.path && (normFp === String(l.path).replace(/\\/g, "/") || normFp.startsWith(String(l.path).replace(/\\/g, "/").replace(/\/+$/, "") + "/")));
+}
+function _inlinePathHtml(t, extraClass = "") {
+    const fp = (t && t.filepath) || "";
+    const safe = escapeHtml(fp);
+    if (!_isFixedTrackInline(t)) {
+        return `<span class="${extraClass}" title="${safe}">${safe}</span>`;
+    }
+    return `<span class="inline-flex items-center gap-1 min-w-0 ${extraClass}" title="${safe} (Bibliothèque fixe : écrasement sur place si existant)"><i data-lucide="lock" class="w-3 h-3 text-amber-400 shrink-0"></i><span class="truncate">${safe}</span></span>`;
+}
+
 // --- BIBLIOTHÈQUE, VUES (PISTES / ALBUMS / ARTISTES), KPI, RECHERCHE & ATLAS ---
 
 let ALL_TRACKS = [];
@@ -915,7 +934,7 @@ async function renderLibrary(options = {}) {
                                 ${mCover}
                                 <div class="min-w-0 flex-1">
                                     <div class="text-xs font-semibold text-blue-300">Édition rapide</div>
-                                    <div class="text-[11px] text-slate-400 font-mono truncate mt-0.5">${escapeHtml(t.filepath)}</div>
+                                    <div class="text-[11px] text-slate-400 font-mono truncate mt-0.5">${_inlinePathHtml(t)}</div>
                                 </div>
                             </div>
                             <div class="space-y-2.5">
@@ -1144,7 +1163,7 @@ async function renderLibrary(options = {}) {
                             <td colspan="11" class="py-1.5 px-3">
                                 <div class="flex items-center gap-2 font-mono min-w-0">
                                     <i data-lucide="folder-open" class="w-3.5 h-3.5 text-slate-500 shrink-0"></i>
-                                    <span class="truncate select-all text-slate-400" title="${escapeHtml(t.filepath || '')}">${escapeHtml(t.filepath || '')}</span>
+                                    <span class="inline-flex items-center gap-1 min-w-0 select-all text-slate-400" title="${escapeHtml(t.filepath || '')}">${_isFixedTrackInline(t) ? `<i data-lucide="lock" class="w-3 h-3 text-amber-400 shrink-0" title="Bibliothèque fixe"></i>` : ``}<span class="truncate">${escapeHtml(t.filepath || '')}</span></span>
                                 </div>
                             </td>
                         </tr>`;

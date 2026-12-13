@@ -514,7 +514,8 @@
                                             <div class="flex flex-col sm:flex-row gap-1.5">
                                                 <input type="text" id="new-library-name" placeholder="Nom (ex: Jazz)" class="sm:w-36 px-2.5 py-1.5 text-xs rounded-lg bg-[#111827] border border-slate-700 text-white focus:outline-none focus:border-blue-500">
                                                 <input type="text" id="new-library-path" placeholder="/medias/Jazz" onkeydown="if(event.key==='Enter'){ event.preventDefault(); addMusicLibrary(); }" class="flex-1 min-w-0 px-2.5 py-1.5 text-xs font-mono rounded-lg bg-[#111827] border border-slate-700 text-sky-300 focus:outline-none focus:border-blue-500">
-                                                <button type="button" onclick="addMusicLibrary()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-white shrink-0">Ajouter</button>
+                                                <label class="inline-flex items-center gap-1.5 text-xs text-slate-300 shrink-0 cursor-pointer select-none" title="Ne déplace ni ne renomme les fichiers (métadonnées et remplacement sur place uniquement)"><input type="checkbox" id="new-library-fixed" class="rounded border-slate-600 bg-[#111827] text-amber-500 focus:ring-0"><span>Fixe</span></label>
+<button type="button" onclick="addMusicLibrary()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-white shrink-0">Ajouter</button>
                                             </div>
                                         </div>
                                     </div>

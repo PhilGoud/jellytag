@@ -907,22 +907,29 @@ class MusicLibraryCreate(BaseModel):
     name: str
     path: str
     is_default: bool = False
+    is_fixed: bool = False
 
 class MusicLibraryUpdate(BaseModel):
     name: Optional[str] = None
     path: Optional[str] = None
     is_default: Optional[bool] = None
+    is_fixed: Optional[bool] = None
 
 def _sync_libs(db: Session):
+    try:
+        db.execute(text("ALTER TABLE music_libraries ADD COLUMN IF NOT EXISTS is_fixed BOOLEAN DEFAULT FALSE"))
+        db.commit()
+    except Exception:
+        db.rollback()
     rows = db.query(models.MusicLibrary).order_by(models.MusicLibrary.sort_order.asc(), models.MusicLibrary.id.asc()).all()
-    app_state.set_music_libraries([{"id": r.id, "name": r.name, "path": r.path, "is_default": r.is_default, "sort_order": r.sort_order} for r in rows])
+    app_state.set_music_libraries([{"id": r.id, "name": r.name, "path": r.path, "is_default": r.is_default, "is_fixed": bool(getattr(r, "is_fixed", False)), "sort_order": r.sort_order} for r in rows])
     return rows
 
 @router.get("/libraries")
 def list_music_libraries(user: str = Depends(app_state.verify_token), db: Session = Depends(database.get_db)):
     rows = _sync_libs(db)
     cnts = dict(db.execute(text("SELECT library_id, count(*) FROM tracks WHERE library_id IS NOT NULL GROUP BY library_id")).fetchall())
-    return [{"id": r.id, "name": r.name, "path": r.path, "is_default": bool(r.is_default), "exists": os.path.isdir(r.path), "track_count": int(cnts.get(r.id, 0))} for r in rows]
+    return [{"id": r.id, "name": r.name, "path": r.path, "is_default": bool(r.is_default), "is_fixed": bool(getattr(r, "is_fixed", False)), "exists": os.path.isdir(r.path), "track_count": int(cnts.get(r.id, 0))} for r in rows]
 
 @router.post("/libraries")
 def create_music_library(payload: MusicLibraryCreate, background_tasks: BackgroundTasks, user: str = Depends(app_state.verify_token), db: Session = Depends(database.get_db)):
@@ -939,7 +946,7 @@ def create_music_library(payload: MusicLibraryCreate, background_tasks: Backgrou
     if mk_def:
         for ex in ex_all:
             ex.is_default = False
-    db.add(models.MusicLibrary(name=cname, path=abs_p, is_default=mk_def, sort_order=len(ex_all)))
+    db.add(models.MusicLibrary(name=cname, path=abs_p, is_default=mk_def, is_fixed=bool(payload.is_fixed), sort_order=len(ex_all)))
     db.commit()
     _sync_libs(db)
     app_state.invalidate_artist_photos_cache()
@@ -963,6 +970,8 @@ def update_music_library(library_id: int, payload: MusicLibraryUpdate, user: str
     if payload.is_default:
         for ex in db.query(models.MusicLibrary).all():
             ex.is_default = (ex.id == lib.id)
+    if payload.is_fixed is not None:
+        lib.is_fixed = bool(payload.is_fixed)
     db.commit()
     _sync_libs(db)
     app_state.bump_library_version()
@@ -1526,7 +1535,8 @@ def run_scan_job(force_rebuild: bool = False, organize: bool = True, imported_ma
                 # QUE si ses tags structurants (artiste/album/titre/n° piste) viennent réellement de changer
                 structural_tag_changed = any(k in tc_updates for k in ("artist", "album_artist", "album", "title", "track_number"))
                 cur_li = file_lib_map.get(orig_filepath) or app_state.resolve_music_library_for_path(orig_filepath)
-                if organize and (not was_already_indexed or structural_tag_changed):
+                is_fixed_lib = bool(cur_li and cur_li.get("is_fixed"))
+                if organize and (not is_fixed_lib) and (not was_already_indexed or structural_tag_changed):
                     filepath = audio_core.organize_track_file(
                         orig_filepath,
                         cur_li["path"],

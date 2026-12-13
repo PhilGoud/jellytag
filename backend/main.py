@@ -332,7 +332,7 @@ def init_defaults():
             db_fast.commit()
             db_fast.refresh(def_lib)
             libs_rows = [def_lib]
-        app_state.set_music_libraries([{"id": l.id, "name": l.name, "path": l.path, "is_default": l.is_default, "sort_order": l.sort_order} for l in libs_rows])
+        app_state.set_music_libraries([{"id": l.id, "name": l.name, "path": l.path, "is_default": l.is_default, "is_fixed": bool(getattr(l, "is_fixed", False)), "sort_order": l.sort_order} for l in libs_rows])
         user = db_fast.query(models.User).first()
         if not user:
             db_fast.add(models.User(username=app_state.DEFAULT_USER, hashed_password=app_state.hash_password(app_state.DEFAULT_PASS)))

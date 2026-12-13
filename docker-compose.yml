@@ -48,5 +48,5 @@ services:
     volumes:
       - /DATA/AppData/jellytag/cache:/tmp/jellytag_covers
       - /DATA/Musique:/medias/Musique
-      - /DATA/ASoundMR:/medias/ASoundMR
+      - /CAKE/Musique/ASoundMR:/medias/ASoundMR
       - /DATA/Import:/import

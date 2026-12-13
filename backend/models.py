@@ -16,6 +16,7 @@ class MusicLibrary(Base):
     name = Column(String, unique=True, index=True)
     path = Column(String, unique=True, index=True)
     is_default = Column(Boolean, default=False)
+    is_fixed = Column(Boolean, default=False)
     sort_order = Column(Integer, default=0)
 
 

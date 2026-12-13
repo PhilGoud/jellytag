@@ -21,6 +21,18 @@ from .system import get_acoustid_config, notify_jellyfin_paths_updated
 
 router = APIRouter(prefix="/api/tracks", tags=["tracks"])
 
+def _is_fixed_library_filepath(fp: str) -> bool:
+    if not fp:
+        return False
+    abs_fp = os.path.abspath(fp)
+    for lib in app_state.get_music_libraries_snapshot():
+        if bool(lib.get("is_fixed")) and lib.get("path"):
+            root = os.path.abspath(lib["path"]).rstrip("/") + "/"
+            if abs_fp.startswith(root) or abs_fp == os.path.abspath(lib["path"]):
+                return True
+    return False
+
+
 
 class TrackUpdate(BaseModel):
     title: Optional[str] = None
@@ -868,9 +880,38 @@ def update_track(
         staged_temp_path = staged_entry["temp_path"]
         new_ext = os.path.splitext(staged_temp_path)[1].lower() or ".m4a"
         os.makedirs(app_state.MUSIC_DIR, exist_ok=True)
-        base_drop_dir = old_album_dir if (old_album_dir and os.path.isdir(old_album_dir)) else app_state.MUSIC_DIR
-        old_stem = os.path.splitext(os.path.basename(old_filepath))[0] if old_filepath else f"direct_{uuid.uuid4().hex}"
-        target_path = os.path.join(base_drop_dir, f"{old_stem}{new_ext}")
+        manual_fp = (getattr(payload, "filepath", None) or "").strip()
+        is_fixed_mode = _is_fixed_library_filepath(old_filepath) or _is_fixed_library_filepath(manual_fp)
+        if is_fixed_mode:
+            if old_filepath and os.path.exists(old_filepath):
+                target_path = old_filepath
+                old_ext = os.path.splitext(old_filepath)[1].lower()
+                if old_ext and old_ext != new_ext:
+                    converted_tmp = f"{staged_temp_path}_fixed{old_ext}"
+                    import subprocess
+                    res_conv = subprocess.run(
+                        ["ffmpeg", "-y", "-i", staged_temp_path, "-vn", converted_tmp],
+                        capture_output=True, text=True, timeout=120
+                    )
+                    if res_conv.returncode == 0 and os.path.exists(converted_tmp) and os.path.getsize(converted_tmp) > 0:
+                        try:
+                            os.remove(staged_temp_path)
+                        except OSError:
+                            pass
+                        staged_temp_path = converted_tmp
+            else:
+                chosen_manual = manual_fp or old_filepath
+                if chosen_manual:
+                    target_path = os.path.abspath(chosen_manual)
+                    os.makedirs(os.path.dirname(target_path), exist_ok=True)
+                else:
+                    base_drop_dir = old_album_dir if (old_album_dir and os.path.isdir(old_album_dir)) else app_state.MUSIC_DIR
+                    old_stem = f"direct_{uuid.uuid4().hex}"
+                    target_path = os.path.join(base_drop_dir, f"{old_stem}{new_ext}")
+        else:
+            base_drop_dir = old_album_dir if (old_album_dir and os.path.isdir(old_album_dir)) else app_state.MUSIC_DIR
+            old_stem = os.path.splitext(os.path.basename(old_filepath))[0] if old_filepath else f"direct_{uuid.uuid4().hex}"
+            target_path = os.path.join(base_drop_dir, f"{old_stem}{new_ext}")
 
         full_tags = {
             "title": update_dict.get("title") if "title" in update_dict else (track.title or ""),
