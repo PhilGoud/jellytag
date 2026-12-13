@@ -3,160 +3,160 @@
 [![Docker Hub](https://img.shields.io/docker/v/philgoud/jellytag?label=Docker%20Hub&logo=docker&color=2496ED)](https://hub.docker.com/r/philgoud/jellytag)
 [![GitHub](https://img.shields.io/github/v/tag/PhilGoud/jellytag?label=GitHub&logo=github)](https://github.com/PhilGoud/jellytag)
 
-**Jellytag** (`philgoud/jellytag:latest`) est une application web (**PWA**) auto-hébergée de gestion musicale, de contrôle qualité et d'édition de métadonnées conçue pour **Jellyfin**.
+**Jellytag** (`philgoud/jellytag:latest` / `philgoud/jellytag:V10`) is a self-hosted web (**PWA**) music management, quality control, and metadata editing application built for **Jellyfin**.
 
-Déployée via Docker Compose, elle centralise le rangement, l'enrichissement (tags, UUID MusicBrainz, BPM, pochettes, paroles `.lrc`, **ReplayGain**), la synchronisation directe avec l'API **Jellyfin**, la déduplication acoustique et l'upgrade audio de vos bibliothèques (`MP3`, `FLAC`, `M4A`, `AAC`, `OGG`, `OPUS`, `WAV`), en maintenant une cohérence stricte avec Jellyfin (`album.nfo`, `artist.nfo`, pochettes intégrées + `cover.jpg`, fichiers `.lrc` et `folder.jpg`).
+Deployed via Docker Compose, it centralizes organization, enrichment (tags, MusicBrainz UUIDs, BPM, cover art, `.lrc` lyrics, **ReplayGain**), direct **Jellyfin** API synchronization, acoustic deduplication, and audio upgrades across your libraries (`MP3`, `FLAC`, `M4A`, `AAC`, `OGG`, `OPUS`, `WAV`), while keeping strict consistency with Jellyfin (`album.nfo`, `artist.nfo`, embedded covers + `cover.jpg`, `.lrc` files, and `folder.jpg`).
 
-![Bibliothèque Jellytag — Vue par Pistes](https://i.imgur.com/HjQ8uXY.png)
-
----
-
-## Pourquoi choisir Jellytag ?
-
-- **Tout-en-un web & mobile (PWA)** : réunit dans le navigateur l'édition de tags, la gestion des paroles (`.lrc` + tags), le **ReplayGain** automatique, la détection de **BPM**, le rangement, la déduplication acoustique, le téléchargement (`yt-dlp`) et le partage direct depuis YouTube Music sur mobile.
-- **Multi-bibliothèques musicales** : gérez plusieurs bibliothèques distinctes (ex. *Musique*, *Compilations*, *Enfants*, *FLAC*), filtrez instantanément les KPI et les vues via le sélecteur dédié ou lancez un **scan ciblé par bibliothèque**.
-- **Intégration native avec Jellyfin** : vos tags audio et fichiers locaux restent la source de vérité. Jellytag synchronise `album.nfo` et `artist.nfo` (avec UUID MusicBrainz), gère `folder.jpg` et `cover.jpg`, notifie Jellyfin de manière ciblée après chaque modification (sans déclencher de scan complet qui perturberait Symfonium) et intègre un **audit automatique de la médiathèque Jellyfin** avec résolution des conflits en un clic.
-- **Mode brouillon & sécurité** : les retouches de pochettes (import, rognage, étirement, suppression), les paroles, les critiques/notes d'albums et les éditions d'albums ne sont écrites sur disque qu'au clic sur **Enregistrer** (annulation simple à la fermeture). Double lecteur **Actuel vs Nouveau** avant tout remplacement audio.
-- **Normalisation ReplayGain, précision durée/bitrate & streaming sans perte** : applique automatiquement le drapeau `faststart` sur les M4A/MP4, sonde la durée réelle des flux audio via `ffmpeg` (correction automatique des en-têtes Xing/VBR corrompus) et calcule le gain et le pic (EBU R128 / ReplayGain 2.0, piste & album) dans les tags sans réencoder l'audio, au scan, à l'import, au téléchargement et après chaque upgrade.
-- **Albums complets & file serveur autonome** : réconciliation avec les tracklists officielles, téléchargement/upgrade en arrière-plan avec **PO Tokens**, `cookies.txt` isolé et pauses progressives anti-blocage (`HTTP 403`/`429`).
-- **Rapide sur de gros volumes** : démarrage non bloquant avec console Docker en direct et barre de progression, planches d'atlas de pochettes HD pré-générées, cache mémoire versionné avec compression GZip et indexation PostgreSQL (`pg_trgm`).
+![Jellytag Library — Tracks View](https://i.imgur.com/HjQ8uXY.png)
 
 ---
 
-## Comparatif avec d'autres solutions
+## Why Choose Jellytag?
 
-Jellytag vise un compromis précis : **Jellyfin + web/mobile + contrôle qualité + YouTube Music**. Voici ses forces et limites face aux alternatives courantes :
+- **All-in-one web & mobile (PWA)**: brings together tag editing, lyrics management (`.lrc` + tags), automatic **ReplayGain**, **BPM** detection, library organization, acoustic deduplication, downloading (`yt-dlp`), and direct sharing from YouTube Music on mobile in your browser.
+- **Multi-library support**: manage multiple distinct music libraries (e.g., *Music*, *Compilations*, *Kids*, *FLAC*), filter KPIs and views on the fly via the dedicated selector, or run **library-scoped scans**.
+- **Native Jellyfin integration**: your audio tags and local files remain the source of truth. Jellytag syncs `album.nfo` and `artist.nfo` (including MusicBrainz UUIDs), manages `folder.jpg` and `cover.jpg`, sends targeted Jellyfin notifications after edits (without triggering full scans that disrupt Symfonium), and includes an automated **Jellyfin library audit** with one-click conflict resolution.
+- **Draft mode & safety**: cover edits (upload, crop, stretch, delete), lyrics, album reviews/ratings, and album edits are written to disk only when clicking **Save** (simple discard on close). Side-by-side **Current vs. New** dual player before replacing any audio file.
+- **ReplayGain normalization, accurate duration/bitrate & lossless streaming**: automatically applies `faststart` to M4A/MP4 files, probes true audio duration via `ffmpeg` (auto-repairing missing/corrupt Xing/VBR headers and misnamed container extensions), and writes track & album **ReplayGain 2.0 / EBU R128** gain and peak tags without re-encoding during scans, imports, downloads, and upgrades.
+- **Complete albums & autonomous download queue**: reconciles local tracks against official tracklists, runs background downloads/upgrades with **PO Tokens**, isolated `cookies.txt`, and progressive anti-rate-limit cooldowns (`HTTP 403`/`429`).
+- **Fast on large libraries**: non-blocking startup with live Docker console and progress bar, pre-built HD cover atlas sheets, versioned in-memory cache with GZip compression, and PostgreSQL (`pg_trgm`) indexing.
 
-| Solution | Type | Points forts | Limites | Ce qu'il fait mieux que Jellytag |
+---
+
+## Comparison with Other Solutions
+
+Jellytag targets a specific balance: **Jellyfin + web/mobile + quality control + YouTube Music**. Here is how it compares to common alternatives:
+
+| Solution | Type | Strengths | Limitations | What It Does Better Than Jellytag |
 | :--- | :--- | :--- | :--- | :--- |
-| **Jellytag** | Web / PWA (Docker) | Tout-en-un web/mobile orienté Jellyfin (multi-bibliothèques, `album.nfo`, `artist.nfo`, `folder.jpg`, `.lrc`, **ReplayGain**, audit API Jellyfin), KPI qualité, retouche pochette (rogner/étirer), recherche & batch `.lrc`, déduplication acoustique au clavier, upgrade YT Music. | Pas de torrent/Usenet/Soulseek, pas de scripting avancé, pas de suivi auto des nouvelles sorties. | — |
-| **Mp3tag** | Desktop (Win / Mac) | Référence pour le taggage manuel de masse, regex, scripts complexes, support de tous les champs exotiques. | Pas de web/mobile, pas de téléchargement audio ni de déduplication acoustique, payant sur macOS. | Scripting puissant, motifs de renommage avancés, champs personnalisés exotiques. |
-| **MusicBrainz Picard** | Desktop (Win / Mac / Linux) | Identification AcoustID poussée, base MusicBrainz complète, nombreux plugins, open-source. | Interface lourde, pas de web/mobile, pas de téléchargement audio, pas de gestion `folder.jpg` / audit Jellyfin. | Précision sur les éditions/pressages MusicBrainz complexes, écosystème de plugins. |
-| **Lidarr** | Web (Docker) | Automatisation façon *arr* : suivi d'artistes, détection des sorties, téléchargement Usenet/Torrents, profils FLAC. | Lourd en ressources, peu adapté au nettoyage piste par piste, pas de lecteur comparatif ni retouche pochette. | Automatisation complète de l'acquisition (discographies, FLAC via Usenet/Torrent). |
-| **Beets** | CLI + plugins | Très automatisable, écosystème riche (transcodage, Discogs, Spotify, Last.fm). | Ligne de commande, courbe d'apprentissage élevée, config YAML dense, pas pensé pour le mobile. | Règles fines, transcodage à la volée, intégration Discogs. |
-| **Soulsolid / slskd** | Web (Docker) | Recherche et téléchargement P2P (Soulseek), idéal pour les raretés et albums en **FLAC**. | Orienté acquisition P2P plutôt que maintenance Jellyfin (pas de KPI, tracklists, `album.nfo` / `folder.jpg`). | Accès au réseau Soulseek pour du vrai **FLAC / lossless** introuvable sur YouTube. |
+| **Jellytag** | Web / PWA (Docker) | All-in-one web/mobile Jellyfin workflow (multi-libraries, `album.nfo`, `artist.nfo`, `folder.jpg`, `.lrc`, **ReplayGain**, Jellyfin API audit), quality KPIs, cover crop/stretch, `.lrc` search & batch, keyboard acoustic deduplication, YT Music upgrades. | No torrent/Usenet/Soulseek, no advanced scripting engine, no automatic new-release tracking. | — |
+| **Mp3tag** | Desktop (Win / Mac) | Reference tool for bulk manual tagging, regex, complex scripts, and exotic tag fields. | No web/mobile UI, no audio downloading or acoustic deduplication, paid on macOS. | Powerful scripting, advanced rename patterns, exotic custom tag fields. |
+| **MusicBrainz Picard** | Desktop (Win / Mac / Linux) | Deep AcoustID matching, full MusicBrainz database, rich plugin ecosystem, open-source. | Heavy desktop UI, no web/mobile access, no audio downloads, no `folder.jpg` or Jellyfin audit. | Precision on complex MusicBrainz releases/pressings and plugin extensibility. |
+| **Lidarr** | Web (Docker) | *arr*-style automation: artist tracking, release monitoring, Usenet/Torrent downloads, FLAC profiles. | Resource-heavy, less suited for track-by-track cleanup, no A/B comparison player or cover editor. | Full acquisition automation (discographies, FLAC via Usenet/Torrent). |
+| **Beets** | CLI + plugins | Highly scriptable, rich plugin ecosystem (transcoding, Discogs, Spotify, Last.fm). | Command-line only, steeper learning curve, dense YAML config, not mobile-first. | Fine-grained rules, on-the-fly transcoding, Discogs integration. |
+| **Soulsolid / slskd** | Web (Docker) | P2P search and downloads (Soulseek), great for rare tracks and **FLAC** albums. | Focused on P2P acquisition rather than Jellyfin library maintenance (no KPIs, tracklists, `album.nfo` / `folder.jpg`). | Access to the Soulseek network for true **FLAC / lossless** releases hard to find on YouTube. |
 
 ---
 
-## Fonctionnalités détaillées
+## Detailed Features
 
-### 1. Bibliothèque & Contrôle Qualité
+### 1. Library & Quality Control
 
-L'accueil filtre vos bibliothèques sur 3 niveaux, avec floutage léger pendant les requêtes et cache HTTP `ETag` instantané :
+The home view filters your libraries across 3 levels, with subtle blurring during requests and instant HTTP `ETag` caching:
 
-1. **Bandeau KPI dynamique** : compteurs PostgreSQL en temps réel (*Toutes*, *Sans titre*, *Sans artiste*, *Sans album*, *Sans année*, *Sans genre*, *Sans pochette*, *Dim. Pochette < 400 px ou non carrée*, *Bitrate faible*, *Sans paroles*). Les compteurs à `0` disparaissent automatiquement et s'actualisent selon la bibliothèque sélectionnée.
-2. **Onglets `Pistes`, `Albums`, `Artistes`** : affichent le nombre d'éléments (`filtrés / total`) et se grisent s'ils sont vides.
-3. **Barre d'outils** : sélecteur **Toutes les bibliothèques / Bibliothèque spécifique**, sous-filtres contextuels, tri, édition de masse et recherche avancée (`"..."` sensible à la casse, `/.../` correspondance exacte aux bornes).
+1. **Dynamic KPI bar**: real-time PostgreSQL counters (*All*, *Missing title*, *Missing artist*, *Missing album*, *Missing year*, *Missing genre*, *Missing cover*, *Cover < 400 px or non-square*, *Low bitrate*, *Missing lyrics*). Zero counters hide automatically and update per selected library.
+2. **Tabs (`Tracks`, `Albums`, `Artists`)**: display item counts (`filtered / total`) and dim when empty.
+3. **Toolbar**: **All libraries / Specific library** selector, contextual sub-filters, sorting, bulk editing, and advanced search (`"..."` case-sensitive, `/.../` exact word/boundary match).
 
-#### Vue par Pistes
+#### Tracks View
 
-- **Tri bidirectionnel** sur chaque colonne (en-têtes compacts à icônes pour pochette, année, durée, paroles `.lrc` et dimensions) et **édition rapide en ligne** avec autocomplétion (`Tab`), affichage discret du chemin complet du fichier sous la ligne en cours d'édition, et accès direct aux modales Paroles, Artiste et Album.
-- **Indicateur de paroles (`LRC`)** : distingue les paroles synchronisées horodatées (`.lrc` vert) des paroles texte brut, avec ouverture directe de l'éditeur de paroles au clic.
-- **Pilule de pochette** : affiche la résolution minimale, préfixée par **`R-`** (ex. `R-720px`) si le format n'est pas carré.
-- **Diagnostic du débit** (calculé à partir de la durée audio réelle sondée par `ffmpeg`) :
+- **Bidirectional sorting** on every column (compact icon headers for cover, year, duration, `.lrc` lyrics, and dimensions) plus **inline quick editing** with autocomplete (`Tab`), subtle display of the full file path below the active row, and direct shortcuts to Lyrics, Artist, and Album modals.
+- **Lyrics indicator (`LRC`)**: distinguishes timestamped synced lyrics (green `.lrc`) from plain text lyrics, opening the lyrics editor on click.
+- **Cover pill**: shows minimum pixel dimension, prefixed with **`R-`** (e.g., `R-720px`) when aspect ratio is non-square.
+- **Bitrate & VBR diagnostics** (computed from true `ffmpeg`-probed audio duration, with VBR files prefixed with **`v`**, e.g., `v127k MP3`, and given a ~15% VBR bit-allocation allowance when assessing quality tiers):
 
-| Famille de formats | Faible (rouge) | Correct (ambre) | Haute qualité (vert) |
+| Format Family | Low (red) | Medium (amber) | High Quality (green) |
 | :--- | :--- | :--- | :--- |
-| **Sans perte** (`FLAC`, `WAV`, `ALAC`) | — | — | Toujours |
-| **Moderne** (`AAC`, `M4A`, `OPUS`, `OGG`) | `< 96 kbps` | `96` à `191 kbps` | `≥ 192 kbps` |
-| **Ancien** (`MP3`, `WMA`) | `≤ 128 kbps` | `129` à `255 kbps` | `≥ 256 kbps` |
+| **Lossless** (`FLAC`, `WAV`, `ALAC`) | — | — | Always |
+| **Modern lossy** (`AAC`, `M4A`, `OPUS`, `OGG`) | `< 96 kbps` | `96` to `191 kbps` | `≥ 192 kbps` |
+| **Legacy lossy** (`MP3`, `WMA`) | `≤ 128 kbps` | `129` to `255 kbps` | `≥ 256 kbps` |
 
-#### Vue par Albums
+#### Albums View
 
-- Filtres **Plusieurs pochettes**, **Plusieurs pistes** et **Plusieurs artistes d'album**, tri par nom ou nombre de titres, et vision complète de chaque album.
+- Filters for **Multiple covers**, **Multiple tracks**, and **Multiple album artists**, sorting by name or track count, and full album inspection.
 
-![Bibliothèque Jellytag — Vue par Albums](https://i.imgur.com/D26CynV.png)
+![Jellytag Library — Albums View](https://i.imgur.com/D26CynV.png)
 
-#### Vue par Artistes
+#### Artists View
 
-- Filtre **Sans image**, exploration de la discographie en ligne (albums, EP, singles) et gestion directe de `folder.jpg` via **Deezer**, **Wikimedia Commons**, **Wikipedia** (affichés dans leur ratio réel) ou glisser-déposer local.
+- Filter for **Missing image**, online discography browsing (albums, EPs, singles), and direct `folder.jpg` management via **Deezer**, **Wikimedia Commons**, **Wikipedia** (shown at natural aspect ratio) or local drag-and-drop.
 
-![Bibliothèque Jellytag — Vue par Artistes](https://i.imgur.com/lHlr3ht.png)
-
----
-
-### 2. Modales d'Édition & Upgrade Audio
-
-#### Gestion avancée des pochettes (Piste & Album)
-
-- **Ratio réel** : aperçu complet dans les modales et résultats de recherche pour repérer les miniatures 16:9.
-- **Barre d'icônes contextuelle** : **Importer**, **Rechercher** et **Supprimer**. Si l'image n'est pas carrée, **Rogner** (recadrage centré) et **Étirer** (mise au carré) apparaissent automatiquement.
-- **Mode brouillon** : aucune écriture disque avant le clic sur **Enregistrer** (rollback immédiat en fermant la modale).
-
-#### Modale Piste, BPM & Paroles (`.lrc` + tags)
-
-- **Recherches ciblées** par champ (**Piste**, **Année**, **Genre**, **Pochette**) avec bouton **Tag** pour importer toutes les métadonnées et UUID MusicBrainz d'un résultat, plus calcul/recalcul manuel ou automatique du **BPM** (exploité par les Smart Mix de Jellyfin).
-- **Identification globale** sur **iTunes**, **Deezer**, **MusicBrainz** (pénalisation des compilations) ou par empreinte acoustique **AcoustID / Chromaprint**.
-- **Éditeur & recherche de paroles** : lecture automatique du fichier `.lrc` ou des tags embarqués (`USLT`/`SYLT`, `LYRICS`, `©lyr`), copier-coller libre, import `.lrc`/`.txt` et recherche en ligne (**LRCLIB**, **NetEase**, **Lyrics.ovh**) avec score `% match`, badge *Synchronisées (.lrc)* et aperçu. À l'enregistrement, Jellytag écrit simultanément dans le fichier `.lrc` et dans les tags audio (ou supprime les deux si vidé).
-- **Remplacement audio** : pré-écoute YouTube Music, téléchargement `yt-dlp`, comparaison dans le double lecteur **Actuel** vs **Nouveau** et recalcul automatique du **ReplayGain**, du **BPM** et de l'empreinte acoustique.
-
-![Modale d'édition d'une piste](https://i.imgur.com/5HhvwmA.png)
-
-#### Modale Album & Éditorial (`album.nfo`)
-
-- **Vue unifiée DB + API** : compare vos pistes locales (lecteur, durée, bitrate, édition au clic) aux tracklists officielles.
-- **Note (`/10`) & description éditoriale** : recherche en ligne ou saisie libre de la critique de l'album écrite directement dans `album.nfo` pour Jellyfin.
-- **Actions en lot** : **Résoudre les conflits** de numérotation en un clic, **Tout télécharger** (pistes manquantes avec héritage de pochette), **Tout upgrader** (pistes à faible débit) et harmonisation des variantes de pochettes.
-
-![Modale d'édition d'un album](https://i.imgur.com/Wi1EBvS.png)
+![Jellytag Library — Artists View](https://i.imgur.com/lHlr3ht.png)
 
 ---
 
-### 3. Fichiers : Multi-Bibliothèques, Scan ciblé, Import, YouTube Music & Historique
+### 2. Edit Modals & Audio Upgrades
 
-- **Bibliothèques musicales & scan ciblé** : ajoutez autant de dossiers racines que nécessaire (ex. `/music`, `/medias/Musique` pour l'aligner avec Jellyfin) et lancez soit un **scan global**, soit un **scan dédié à une bibliothèque**.
-- **Indexation, Préparation & Optimisation (accordéon *Informations*)** :
-  - **Audio & streaming** : optimisation `faststart` sans réencodage sur M4A/MP4, sondage de durée exacte via `ffmpeg`, normalisation **ReplayGain EBU R128** (piste & album) et empreintes acoustiques Chromaprint.
-  - **Tags Jellyfin** : nettoyage des valeurs génériques (*Album Inconnu*, `Track XX`, `0000`…), tags de tri sans articles/accents (`*SORT`), détection `DISCNUMBER`, marquage `COMPILATION` et séparation des `feat.` / multi-artistes.
-  - **Visuels, paroles & NFO** : synchro bidirectionnelle `cover.jpg` ↔ tags (conversion JPEG standard, conserve la meilleure définition) et `.lrc` ↔ paroles embarquées, mise à jour `album.nfo` & `artist.nfo`, photo artiste `folder.jpg` auto (Deezer ≥ 95 %) et atlas de miniatures.
-  - **Rangement & hygiène** : normalisation en **Title Case**, classement dans `<Dossier>/<Artiste>/<Album>/<Piste> - <Titre>.<ext>` (`1-01` si multi-disque), conservation du fichier le plus volumineux en cas de doublon, suppression des fichiers vides (`0 octet`) / dossiers orphelins et notification ciblée de Jellyfin.
-- **Import sécurisé (`/import`)** : manuel ou auto (60 s), sélection de la bibliothèque de destination, copie des fichiers `.lrc` compagnons, avec option **Supprimer la source (vérif. hash SHA-256)**.
-- **YouTube Music & playlists** : recherche streamée par mots-clés, URL de piste ou de **playlist/album** (ouvre la modale d'album pré-remplie), avec pré-remplissage des tags pendant le téléchargement.
-- **File serveur & anti-blocage** : file visuelle empilée avec pauses progressives (`1, 2, 3, 5, 7, 11 min`) en cas d'erreur `HTTP 403`/`429`.
-- **Historique unifié (30 jours)** : filtres **Via Import**, **Via Scan**, **YouTube Music** et **Échecs** (boutons **Corriger** et **Éditer**).
+#### Advanced Cover Management (Track & Album)
 
-![Onglet Fichiers — Scan, Import, YouTube Music et Historique](https://i.imgur.com/bkOYziB.png)
+- **Natural aspect ratio**: full preview in modals and search results to spot 16:9 thumbnails.
+- **Contextual action bar**: **Upload**, **Search**, and **Delete**. When an image is non-square, **Crop** (centered square crop) and **Stretch** (square resize) appear automatically.
+- **Draft mode**: nothing is written to disk until **Save** is clicked (immediate rollback when closing the modal).
 
----
+#### Track, BPM & Lyrics Modal (`.lrc` + tags)
 
-### 4. Outils : Jellyfin, Enrichissement Auto, Cookies YTM, AcoustID & Déduplication
+- **Field-targeted searches** for **Title**, **Year**, **Genre**, and **Cover** with a **Tag** button to apply all metadata and MusicBrainz UUIDs from a match, plus manual or automatic **BPM** calculation (used by Jellyfin Smart Mixes).
+- **Global identification** via **iTunes**, **Deezer**, **MusicBrainz** (with compilation penalty) or **AcoustID / Chromaprint** acoustic fingerprinting.
+- **Lyrics editor & search**: reads `.lrc` files or embedded tags (`USLT`/`SYLT`, `LYRICS`, `©lyr`), supports free paste, `.lrc`/`.txt` import, and online search (**LRCLIB**, **NetEase**, **Lyrics.ovh**) with `% match` score, *Synced (.lrc)* badge, and preview. On save, Jellytag writes to both the `.lrc` file and embedded audio tags (or removes both if cleared).
+- **Audio replacement**: YouTube Music preview, `yt-dlp` download, side-by-side comparison in the **Current** vs. **New** dual player, and automatic recalculation of **ReplayGain**, **BPM**, and acoustic fingerprint.
 
-- **Serveur Jellyfin & Audit de compatibilité** : configuration de l'URL et de la clé API, rafraîchissement manuel ou automatique ciblé, et **vérification complète des réglages de la médiathèque musicale Jellyfin** (lecture `.nfo` active, désactivation de l'écriture `.nfo` et d'`inotify` côté Jellyfin pour préserver les IDs Symfonium, désactivation des scrapers distants concurrents, conseil d'alignement des chemins) avec bouton **Résoudre** en un clic.
-- **Tag auto par empreinte + validation texte** : enrichit en lot (simulation ou application) les champs vides et UUID MusicBrainz **uniquement** si l'empreinte AcoustID, le texte existant et la durée (±5 s) franchissent le double seuil configuré.
-- **Paroles `.lrc` automatiques de précision** : récupère en lot les paroles synchronisées (`.lrc`) uniquement sur les pistes sans paroles (zéro écrasement) avec double validation Artiste + Titre + Durée (±3 s).
-- **Cookies YouTube Music (`cookies.txt`)** : guide d'export en navigation privée, import et test de session (**Premium 256 kbps AAC**).
-- **Clé API AcoustID** : configuration et test en un clic auprès d'`api.acoustid.org`.
-- **Renommage global** : remplace un genre, artiste, album, titre ou année sur toute la bibliothèque (casse optionnelle + rangement auto).
-- **Déduplication au clavier** : détecte les doublons **Pistes**, **Albums**, **Artistes** (`pg_trgm` ou **Chromaprint**), écoute côte à côte, raccourcis (`Gauche`/`Droite` garder/fusionner, `Bas` ignorer, `Haut` précédent) et **corbeille d'annulation 20 s**.
+![Track Edit Modal](https://i.imgur.com/5HhvwmA.png)
 
-![Onglet Outils — Cookies, AcoustID, Renommage et Déduplication](https://i.imgur.com/Y1l7Zqd.png)
+#### Album & Editorial Modal (`album.nfo`)
+
+- **Unified DB + API view**: compares local tracks (player, duration, bitrate, click-to-edit) against official tracklists.
+- **Rating (`/10`) & editorial notes**: online lookup or custom entry for album reviews written straight into `album.nfo` for Jellyfin.
+- **Batch actions**: one-click **Resolve conflicts** on track numbering, **Download all** (missing tracks inheriting cover art), **Upgrade all** (low-bitrate tracks), and cover variant harmonization.
+
+![Album Edit Modal](https://i.imgur.com/Wi1EBvS.png)
 
 ---
 
-## Services & API externes
+### 3. Files: Multi-Libraries, Targeted Scan, Import, YouTube Music & History
 
-Fonctionne **sans clé API ni inscription** pour la majorité des sources :
+- **Music libraries & targeted scans**: add as many root folders as needed (e.g., `/music`, `/medias/Musique` to match Jellyfin) and run either a **full scan** or a **library-specific scan**.
+- **Indexing, Prep & Optimization (*Information* accordion)**:
+  - **Audio & streaming**: lossless `faststart` optimization on M4A/MP4, exact duration probing via `ffmpeg` (plus auto-repair of broken Xing/VBR headers and misnamed extensions via `ffprobe`/`ffmpeg`), **ReplayGain EBU R128** normalization (track & album), and Chromaprint fingerprints.
+  - **Jellyfin tags**: cleans generic placeholders (*Unknown Album*, `Track XX`, `0000`…), writes article/accent-stripped sort tags (`*SORT`), detects `DISCNUMBER`, marks `COMPILATION`, and splits `feat.` / multi-artists.
+  - **Artwork, lyrics & NFO**: two-way sync between `cover.jpg` ↔ embedded tags (standard JPEG conversion, keeping highest resolution) and `.lrc` ↔ embedded lyrics, updates `album.nfo` & `artist.nfo`, fetches artist `folder.jpg` automatically (Deezer ≥ 95%), and builds thumbnail atlases.
+  - **Organization & hygiene**: normalizes **Title Case**, files tracks into `<Root>/<Artist>/<Album>/<Track> - <Title>.<ext>` (`1-01` for multi-disc), keeps the largest file on duplicates, removes empty (`0-byte`) files / orphan folders, and sends targeted Jellyfin notifications.
+- **Safe import (`/import`)**: manual or automatic (60 s), target library selection, companion `.lrc` copying, and optional **Delete source (SHA-256 hash verification)**.
+- **YouTube Music & playlists**: streaming search by keywords, track URL, or **playlist/album URL** (opens the pre-filled album modal), with tag pre-population during download.
+- **Download queue & anti-rate-limit**: stacked visual queue with progressive cooldowns (`1, 2, 3, 5, 7, 11 min`) on `HTTP 403`/`429`.
+- **Unified history (30 days)**: filters for **Via Import**, **Via Scan**, **YouTube Music**, and **Failures** (**Fix** and **Edit** buttons).
 
-| Service / API | Usage | Prérequis |
+![Files Tab — Scan, Import, YouTube Music and History](https://i.imgur.com/bkOYziB.png)
+
+---
+
+### 4. Tools: Jellyfin, Auto-Enrich, YTM Cookies, AcoustID & Deduplication
+
+- **Jellyfin Server & Compatibility Audit**: configure URL and API key, trigger manual or automatic targeted refreshes, and run a **full check of Jellyfin music library settings** (`.nfo` reading enabled, `.nfo` writing and `inotify` disabled on Jellyfin to keep Symfonium IDs stable, conflicting remote scrapers disabled, path alignment guidance) with one-click **Resolve**.
+- **Auto-tag by fingerprint + text validation**: batch-enriches (dry-run or apply) empty fields and MusicBrainz UUIDs **only** when AcoustID fingerprint, existing text, and duration (±5 s) pass your configured thresholds.
+- **Precision auto `.lrc` lyrics**: batch-fetches synced lyrics (`.lrc`) only for tracks without lyrics (never overwrites existing lyrics) using dual Artist + Title + Duration (±3 s) matching.
+- **YouTube Music cookies (`cookies.txt`)**: private-browsing export guide, upload, and session check (**Premium 256 kbps AAC**).
+- **AcoustID API key**: configuration and one-click test against `api.acoustid.org`.
+- **Global rename**: replaces a genre, artist, album, title, or year across the library (optional casing + auto-organization).
+- **Keyboard deduplication**: finds duplicate **Tracks**, **Albums**, and **Artists** (`pg_trgm` or **Chromaprint**), side-by-side playback, keyboard shortcuts (`Left`/`Right` keep/merge, `Down` skip, `Up` previous), and a **20 s undo trash**.
+
+![Tools Tab — Cookies, AcoustID, Rename and Deduplication](https://i.imgur.com/Y1l7Zqd.png)
+
+---
+
+## External Services & APIs
+
+Works **without an API key or account** for most sources:
+
+| Service / API | Usage | Requirements |
 | :--- | :--- | :--- |
-| **Jellyfin API** | Notifications ciblées (`/Library/Media/Updated`), rafraîchissement et audit/alignement des réglages de médiathèque. | URL + Clé API Jellyfin (optionnel, dans **Outils**) |
-| **iTunes** (`itunes.apple.com`) | Pistes, albums, tracklists, années, genres, pochettes (`600x600`). | Aucun |
-| **Deezer** (`api.deezer.com`) | Pistes, albums, tracklists, genres, pochettes HD (`1000x1000`), discographies et photos d'artistes. | Aucun |
-| **MusicBrainz & Cover Art Archive** | Enregistrements, sorties, UUID, dates originales, tracklists, pochettes. | Aucun |
-| **LRCLIB, NetEase & Lyrics.ovh** | Paroles synchronisées (`.lrc`) et texte brut avec calcul de correspondance. | Aucun |
-| **AcoustID** (`api.acoustid.org/v2`) | Reconnaissance acoustique **Chromaprint** (`fpcalc`) manuelle et en lot. | Clé gratuite optionnelle ([acoustid.org](https://acoustid.org/new-application)) |
-| **Wikimedia & Wikipedia** | Photos haute résolution pour `folder.jpg` et descriptions d'albums (`album.nfo`). | Aucun |
-| **YouTube / YT Music** (`yt-dlp` + `pot`) | Recherche, pré-écoute, playlists, téléchargement/upgrade avec **PO Tokens**. | Sans compte (`128k`) ou `cookies.txt` Premium (`256k AAC`) |
+| **Jellyfin API** | Targeted notifications (`/Library/Media/Updated`), refresh, and library setting audits/fixes. | Jellyfin URL + API key (optional, under **Tools**) |
+| **iTunes** (`itunes.apple.com`) | Tracks, albums, tracklists, years, genres, cover art (`600x600`). | None |
+| **Deezer** (`api.deezer.com`) | Tracks, albums, tracklists, genres, HD covers (`1000x1000`), discographies & artist photos. | None |
+| **MusicBrainz & Cover Art Archive** | Recordings, releases, UUIDs, original dates, tracklists, cover art. | None |
+| **LRCLIB, NetEase & Lyrics.ovh** | Synced (`.lrc`) and plain lyrics with match scoring. | None |
+| **AcoustID** (`api.acoustid.org/v2`) | Manual and batch **Chromaprint** (`fpcalc`) audio identification. | Optional free key ([acoustid.org](https://acoustid.org/new-application)) |
+| **Wikimedia & Wikipedia** | High-res photos for `folder.jpg` and album reviews (`album.nfo`). | None |
+| **YouTube / YT Music** (`yt-dlp` + `pot`) | Search, preview, playlists, downloads/upgrades with **PO Tokens**. | Guest (`128k`) or Premium `cookies.txt` (`256k AAC`) |
 
 ---
 
-## Déploiement avec Docker Compose
+## Docker Compose Deployment
 
-L'architecture repose sur 3 conteneurs : **`db`** (`postgres:15`), **`ytdlp-pot`** (`bgutil-ytdlp-pot-provider`, générateur local de PO Tokens anti-403) et **`web`** (`philgoud/jellytag:latest`, écoutant en interne sur le port `1233`).
+The stack runs 3 containers: **`db`** (`postgres:15`), **`ytdlp-pot`** (`bgutil-ytdlp-pot-provider`, local PO Token generator to avoid 403s), and **`web`** (`philgoud/jellytag:latest`, listening internally on port `1233`).
 
-> **Avant de démarrer** : remplacez `change_me_db_password`, `change_me_admin_password` et `change_me_random_secret_key`. Le conteneur `web` doit avoir les droits **lecture/écriture** sur vos dossiers musicaux et `/import`. Conservez `./pgdata` et `./cache` pour la persistance.
+> **Before starting**: replace `change_me_db_password`, `change_me_admin_password`, and `change_me_random_secret_key`. The `web` container needs **read/write** access to your music folders and `/import`. Keep `./pgdata` and `./cache` for persistence.
 >
-> **Astuce Jellyfin** : montez vos bibliothèques musicales sous les mêmes chemins que dans Jellyfin (et déclarez-les dans **Fichiers → Bibliothèques musicales**).
+> **Jellyfin tip**: mount your music libraries at the same paths used in Jellyfin (and register them under **Files → Music libraries**).
 
 ```yaml
 services:
@@ -205,49 +205,49 @@ services:
       YTDLP_POT_BASE_URL: http://ytdlp-pot:4416
     volumes:
       - ./cache:/tmp/jellytag_covers
-      - /chemin/vers/votre/bibliotheque/musique:/music
-      - /chemin/vers/votre/dossier/import:/import
+      - /path/to/your/music/library:/music
+      - /path/to/your/import/folder:/import
 ```
 
 ```bash
 docker compose up -d
 ```
 
-Interface accessible sur `http://votre-serveur:8000`. Au premier démarrage (ou après reconstruction des planches d'atlas), un écran d'initialisation affiche en direct la console du conteneur et la barre de progression avant d'ouvrir la bibliothèque.
+The UI is available at `http://your-server:8000`. On first boot (or after rebuilding atlas sheets), an initialization screen streams live container logs and a progress bar before opening the library.
 
 ---
 
-## Prise en main rapide
+## Quick Start
 
-1. **Connexion & premier scan** : connectez-vous avec `ADMIN_USER` / `ADMIN_PASS`, déclarez si besoin vos différentes bibliothèques musicales dans **Fichiers**, puis lancez un scan global ou ciblé par bibliothèque (indexation, empreintes Chromaprint, BPM et calcul automatique du ReplayGain).
-2. **Connexion Jellyfin & options recommandées** : dans **Outils**, renseignez votre serveur **Jellyfin** et cliquez sur **Vérifier** (puis **Résoudre** si des conflits de scrapers ou d'`inotify` sont signalés), ajoutez votre clé gratuite [AcoustID](https://acoustid.org/new-application) et votre `cookies.txt` (via **Procédure**) pour le `256 kbps AAC`.
-3. **Nettoyage & enrichissement** : filtrez par bibliothèque si besoin, traitez les cartes **KPI** (y compris *Sans paroles* et pochettes `R-`), complétez/upgradez vos albums depuis la vue **Albums**, illustrez vos artistes (`Sans image`) et lancez la déduplication au clavier dans **Outils**.
-4. **Mobile (PWA)** : ajoutez Jellytag à l'écran d'accueil pour partager directement des titres ou playlists depuis YouTube Music.
-
----
-
-## Dépannage rapide (FAQ)
-
-- **Erreurs `HTTP 403` / `429` sur YouTube** : vérifiez que `ytdlp-pot` tourne et que `YTDLP_POT_BASE_URL=http://ytdlp-pot:4416`. Les pauses progressives (`1` à `11 min`) gèrent automatiquement les `429`.
-- **`cookies.txt` expire vite ou reste en `128 kbps`** : exportez les cookies depuis une **fenêtre de navigation privée** (cf. bouton **Procédure** dans **Outils**) puis fermez-la sans vous déconnecter.
-- **Modifications invisibles dans Jellyfin ou IDs Symfonium régénérés** : configurez le **Serveur Jellyfin** dans **Outils** et lancez **Vérifier → Résoudre** afin de désactiver `EnableRealtimeMonitor` (inotify) et les scrapers distants côté Jellyfin au profit des notifications API ciblées de Jellytag.
-- **Chemin musical différent entre Jellyfin et Jellytag** : Jellytag traduit automatiquement le préfixe lors des notifications ciblées, mais vous pouvez aussi monter les mêmes chemins dans le `docker-compose.yml` et les déclarer dans **Fichiers → Bibliothèques musicales** pour éviter l'appel de traduction.
-- **Annuler une erreur** : fermez une modale sans enregistrer pour annuler toute retouche de pochette ou de paroles (mode brouillon) ; lors d'une déduplication, utilisez la **corbeille 20 s**.
+1. **Sign in & first scan**: log in with `ADMIN_USER` / `ADMIN_PASS`, add any extra music libraries under **Files**, then run a full or library-scoped scan (indexing, Chromaprint fingerprints, BPM, and automatic ReplayGain).
+2. **Jellyfin connection & recommended settings**: under **Tools**, enter your **Jellyfin** server details and click **Check** (then **Resolve** if scraper or `inotify` conflicts are reported), add your free [AcoustID](https://acoustid.org/new-application) key, and import your `cookies.txt` (via **Guide**) for `256 kbps AAC`.
+3. **Cleanup & enrichment**: filter by library if needed, work through **KPI** cards (including *Missing lyrics* and `R-` covers), complete/upgrade albums in **Albums**, add artist photos (*Missing image*), and run keyboard deduplication under **Tools**.
+4. **Mobile (PWA)**: add Jellytag to your home screen to share tracks or playlists directly from YouTube Music.
 
 ---
 
-## Référence de configuration
+## Quick Troubleshooting (FAQ)
 
-| Variable | Requis | Description | Défaut |
+- **`HTTP 403` / `429` errors on YouTube**: make sure `ytdlp-pot` is running and `YTDLP_POT_BASE_URL=http://ytdlp-pot:4416`. Progressive cooldowns (`1` to `11 min`) automatically handle `429` responses.
+- **`cookies.txt` expires quickly or stays at `128 kbps`**: export cookies from a **private/incognito window** (see **Guide** in **Tools**) and close that window without signing out.
+- **Changes not showing in Jellyfin or Symfonium IDs changing**: configure **Jellyfin Server** in **Tools** and run **Check → Resolve** to disable `EnableRealtimeMonitor` (inotify) and remote scrapers on Jellyfin in favor of Jellytag's targeted API notifications.
+- **Different music paths between Jellyfin and Jellytag**: Jellytag translates path prefixes automatically on targeted notifications, or you can mount identical paths in `docker-compose.yml` and declare them in **Files → Music libraries** to avoid path translation.
+- **Undo a mistake**: close a modal without saving to discard any draft cover or lyrics changes; during deduplication, use the **20 s undo trash**.
+
+---
+
+## Configuration Reference
+
+| Variable | Required | Description | Default |
 | :--- | :---: | :--- | :--- |
-| `DATABASE_URL` | **Oui** | Connexion PostgreSQL (`postgresql://...`) | — |
-| `SECRET_KEY` | **Oui** | Clé secrète de signature des jetons | — |
-| `ADMIN_USER` / `ADMIN_PASS` | Non | Identifiants de connexion | `admin` / `jellytag` |
-| `MUSIC_DIR` | Non | Route du dossier musical par défaut dans le conteneur (configurable dans **Fichiers**) | `/music` |
-| `ACOUSTID_API_KEY` | Non | Clé API [AcoustID](https://acoustid.org) (modifiable dans **Outils**) | `""` |
-| `JELLYFIN_URL` / `JELLYFIN_API_KEY` | Non | URL et clé API Jellyfin (modifiables dans **Outils**) | `""` |
-| `YTDLP_POT_BASE_URL` | Non | URL interne du conteneur `bgutil-ytdlp-pot-provider` | `http://ytdlp-pot:4416` |
-| `YTDLP_COOKIES_FILE` | Non | Chemin vers `cookies.txt` | `/tmp/jellytag_covers/cookies.txt` |
-| `YTDLP_QUEUE_MIN_COOLDOWN` / `MAX` | Non | Pause min / max (s) entre deux téléchargements | `4.0` / `7.0` |
+| `DATABASE_URL` | **Yes** | PostgreSQL connection string (`postgresql://...`) | — |
+| `SECRET_KEY` | **Yes** | Secret key used to sign tokens | — |
+| `ADMIN_USER` / `ADMIN_PASS` | No | Login credentials | `admin` / `jellytag` |
+| `MUSIC_DIR` | No | Default music path inside the container (configurable in **Files**) | `/music` |
+| `ACOUSTID_API_KEY` | No | [AcoustID](https://acoustid.org) API key (editable in **Tools**) | `""` |
+| `JELLYFIN_URL` / `JELLYFIN_API_KEY` | No | Jellyfin URL and API key (editable in **Tools**) | `""` |
+| `YTDLP_POT_BASE_URL` | No | Internal URL of `bgutil-ytdlp-pot-provider` | `http://ytdlp-pot:4416` |
+| `YTDLP_COOKIES_FILE` | No | Path to `cookies.txt` | `/tmp/jellytag_covers/cookies.txt` |
+| `YTDLP_QUEUE_MIN_COOLDOWN` / `MAX` | No | Min / max delay (s) between downloads | `4.0` / `7.0` |
 
-**Volumes Docker** : `/music` (et vos éventuelles bibliothèques musicales supplémentaires en R/W), `/import` (dossiers sources), `/tmp/jellytag_covers` (cache atlas, miniatures & `cookies.txt`).
+**Docker Volumes**: `/music` (and any additional music libraries in R/W), `/import` (source folders), `/tmp/jellytag_covers` (atlas cache, thumbnails & `cookies.txt`).
