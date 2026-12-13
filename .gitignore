@@ -1,0 +1,47 @@
+# Secrets & environnement local
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+cookies.txt
+*cookies*.txt
+
+# Fichiers Docker Compose / overrides locaux (souvent porteurs de mots de passe ou chemins perso)
+docker-compose.override.yml
+compose.override.yml
+
+# Données, bases, caches et sauvegardes
+.backups_jellytag/
+*.db
+*.sqlite
+*.sqlite3
+postgres_data/
+pgdata/
+data/
+cache/
+tmp/
+*.log
+
+# Médias audio & images personnelles
+*.mp3
+*.flac
+*.m4a
+*.ogg
+*.opus
+*.wav
+*.aac
+*.wma
+*.nfo
+*.lrc
+
+# Python & Node
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+node_modules/
+.DS_Store
+Thumbs.db

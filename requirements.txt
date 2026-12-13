@@ -1,0 +1,14 @@
+fastapi
+uvicorn
+sqlalchemy
+psycopg[binary]
+mutagen       # Pour lire/écrire TOUS les tags MP3 et les pochettes (cover.jpg)
+python-multipart
+passlib[bcrypt] # Pour sécuriser le login
+python-jose   # Pour les tokens JWT
+requests      # Pour interroger les providers (MusicBrainz, Discogs, etc.)
+lxml          # Pour lire et écrire les fichiers .nfo de Jellyfin
+Pillow
+yt-dlp[default]
+yt-dlp-ejs
+bgutil-ytdlp-pot-provider

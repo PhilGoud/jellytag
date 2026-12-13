@@ -1,0 +1,6 @@
+cookies.txt
+*.txt
+!requirements.txt
+.env
+__pycache__
+.git

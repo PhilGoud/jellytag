@@ -1,0 +1,1672 @@
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Jellytag — Gestionnaire Audio Jellyfin</title>
+    <meta name="theme-color" content="#090e1a">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Jellytag">
+    <link rel="manifest" href="/static/manifest.json">
+    <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+    <link rel="apple-touch-icon" sizes="180x180" href="/icon-180.png">
+    <link rel="stylesheet" href="/static/styles.css?v=50">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        html, body {
+            background-color: #090e1a;
+            color: #e2e8f0;
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+            color-scheme: dark;
+        }
+        .card-panel { background-color: #111827; border: 1px solid #1e293b; }
+        .card-sub { background-color: #0b1120; border: 1px solid #1e293b; }
+        #library-content .grid > div, #library-content tbody > tr { content-visibility: auto; contain-intrinsic-size: auto 76px; }
+        .kpi-active { border-color: #3b82f6 !important; box-shadow: 0 0 18px rgba(59, 130, 246, 0.22); background-color: #131d33; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
+        .pb-modal-safe { padding-bottom: calc(0.875rem + env(safe-area-inset-bottom, 0px)); }
+        .masked-secret { -webkit-text-security: disc; text-security: disc; }
+        #library-content { transition: filter 140ms ease, opacity 140ms ease; }
+        #library-content.library-loading { filter: blur(2.5px); opacity: 0.45; pointer-events: none; user-select: none; }
+        #boot-view { transition: opacity 260ms ease; }
+        #boot-view.boot-fade-out { opacity: 0; pointer-events: none; }
+        .boot-glow {
+            background: radial-gradient(circle at 50% 0%, rgba(59, 130, 246, 0.16), transparent 65%);
+        }
+        .boot-bar-fill {
+            background: linear-gradient(90deg, #2563eb 0%, #38bdf8 55%, #818cf8 100%);
+            box-shadow: 0 0 16px rgba(56, 189, 248, 0.45);
+            transition: width 320ms cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .boot-console {
+            background-color: #060a13;
+            border: 1px solid #1e293b;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        }
+        .boot-cursor {
+            display: inline-block;
+            width: 7px;
+            height: 13px;
+            background-color: #38bdf8;
+            vertical-align: middle;
+            animation: bootBlink 1s steps(2, start) infinite;
+        }
+        @keyframes bootBlink { to { visibility: hidden; } }
+        @media (min-width: 1024px) {
+            .kpi-grid { display: flex; flex-wrap: nowrap; }
+            .kpi-grid > div { flex: 1 1 0%; min-width: 0; }
+        }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #090e1a; }
+        ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #334155; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- ÉCRAN DE DÉMARRAGE DU SERVEUR (CONSOLE DOCKER + PROGRESSBAR) -->
+    <div id="boot-view" class="fixed inset-0 z-50 flex items-center justify-center bg-[#090e1a] boot-glow p-3 sm:p-6 hidden">
+        <div class="card-panel rounded-2xl p-5 sm:p-7 w-full max-w-2xl shadow-2xl space-y-5">
+            <!-- En-tête identité Jellytag + badge live -->
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3.5 min-w-0">
+                    <div class="p-2.5 rounded-xl bg-blue-600/20 border border-blue-500/30 shrink-0">
+                        <img src="/static/favicon.svg" alt="Jellytag" class="w-6 h-6">
+                    </div>
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2">
+                            <h1 class="text-lg sm:text-xl font-bold text-white tracking-tight">Jellytag</h1>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-mono uppercase tracking-wider bg-blue-500/15 text-blue-300 border border-blue-500/30">Initialisation</span>
+                        </div>
+                        <p class="text-xs text-slate-400 truncate mt-0.5">Préparation du moteur audio, de la base et de l'atlas haute densité</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#0b1120] border border-slate-800 text-xs font-mono text-slate-300 shrink-0">
+                    <span class="w-2 h-2 rounded-full bg-sky-400 animate-pulse"></span>
+                    <span id="boot-elapsed-pill">0.0s</span>
+                </div>
+            </div>
+
+            <!-- Carte étape active + Progressbar -->
+            <div class="card-sub rounded-xl p-4 space-y-2.5">
+                <div class="flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <svg class="w-4 h-4 animate-spin text-blue-400 shrink-0" viewBox="0 0 24 24" fill="none">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3.5"></circle>
+                            <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v3.5a4.5 4.5 0 00-4.5 4.5H4z"></path>
+                        </svg>
+                        <span id="boot-phase-title" class="text-xs sm:text-sm font-semibold text-white truncate">Connexion au conteneur jellytag_web...</span>
+                    </div>
+                    <span id="boot-percent-label" class="text-xs sm:text-sm font-bold font-mono text-sky-400 shrink-0">0%</span>
+                </div>
+
+                <div class="w-full h-2 rounded-full bg-slate-800/90 overflow-hidden">
+                    <div id="boot-progress-bar" class="h-full rounded-full boot-bar-fill" style="width: 2%"></div>
+                </div>
+
+                <div class="flex items-center justify-between gap-2 text-[11px] text-slate-400">
+                    <span id="boot-phase-detail" class="truncate">En attente des flux système...</span>
+                    <span class="font-mono text-slate-500 shrink-0">jellytag_web</span>
+                </div>
+            </div>
+
+            <!-- Console Docker Live -->
+            <div class="boot-console rounded-xl overflow-hidden shadow-inner">
+                <div class="px-3.5 py-2 bg-[#0b1120] border-b border-slate-800/90 flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-2.5 h-2.5 rounded-full bg-rose-500/80"></span>
+                        <span class="w-2.5 h-2.5 rounded-full bg-amber-400/80"></span>
+                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500/80"></span>
+                        <span class="ml-2 text-[11px] font-mono text-slate-400">docker logs -f jellytag_web</span>
+                    </div>
+                    <span id="boot-log-count" class="text-[10px] font-mono text-slate-500">flux direct</span>
+                </div>
+                <div id="boot-console-output" class="p-3.5 h-56 sm:h-64 overflow-y-auto space-y-1 text-[11px] leading-relaxed select-text">
+                    <div class="text-slate-500">Attente de la sortie standard du conteneur... <span class="boot-cursor"></span></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ÉCRAN DE CONNEXION -->
+    <div id="login-view" class="fixed inset-0 z-50 flex items-center justify-center bg-[#090e1a] p-4 hidden">
+        <div class="card-panel rounded-2xl p-6 sm:p-8 w-full max-w-md shadow-2xl">
+            <div class="flex items-center gap-3 mb-6">
+                <div class="p-2.5 rounded-xl bg-blue-600/20 border border-blue-500/30">
+                    <a href="/">
+                        <svg fill="#3b82f6" viewBox="0 0 24 24" data-name="Flat Color" xmlns="http://www.w3.org/2000/svg" class="w-6 h-6"><path d="M19.93,9.87a1,1,0,0,1-1,1.13H14a2,2,0,0,0-2,2v6a1,1,0,0,1-1,1,9,9,0,0,1-9-9.26A9.12,9.12,0,0,1,10.74,2,9,9,0,0,1,19.93,9.87Z" style="fill: rgb(59, 130, 246);"></path><path d="M22,13a1,1,0,0,1-1,1H19v5a3,3,0,1,1-2-2.82V13a1,1,0,0,1,1-1h3A1,1,0,0,1,22,13ZM11,8a3,3,0,1,0,3,3A3,3,0,0,0,11,8Z" style="fill: rgb(56, 189, 248);"></path></svg>
+                    </a>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold text-white">Jellytag</h1>
+                    <p class="text-xs text-slate-400">Éditeur de métadonnées & synchronisation Jellyfin</p>
+                </div>
+            </div>
+            <form id="login-form" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1.5">Identifiant</label>
+                    <input type="text" id="login-user" value="admin" required autocomplete="username"
+                        class="w-full px-3.5 py-3 sm:py-2.5 text-base sm:text-sm rounded-xl bg-[#0b1120] border border-slate-700 text-white focus:outline-none focus:border-blue-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1.5">Mot de passe</label>
+                    <input type="password" id="login-pass" placeholder="••••••••" required autocomplete="current-password"
+                        class="w-full px-3.5 py-3 sm:py-2.5 text-base sm:text-sm rounded-xl bg-[#0b1120] border border-slate-700 text-white focus:outline-none focus:border-blue-500">
+                </div>
+                <p id="login-error" class="text-xs text-red-400 hidden">Identifiants invalides.</p>
+                <button type="submit" id="login-submit-btn"
+                    class="w-full py-3 sm:py-2.5 px-4 bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white font-medium text-base sm:text-sm rounded-xl transition flex items-center justify-center gap-2">
+                    <i data-lucide="log-in" class="w-4 h-4"></i> Se connecter
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- INTERFACE PRINCIPALE -->
+    <div id="app-shell" class="flex-1 flex flex-col hidden">
+        <!-- NAVBAR SUPÉRIEURE -->
+        <header class="border-b border-slate-800/80 bg-[#090e1a] sticky top-0 z-30">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between">
+                <a href="/" onclick="event.preventDefault(); switchTab('library'); setLibraryView('tracks');" title="Retour à la bibliothèque"
+                    class="flex items-center gap-2.5 group focus:outline-none">
+                    <div class="p-1.5 sm:p-2 rounded-lg bg-blue-600/20 border border-blue-500/30 group-hover:border-blue-400/60 transition">
+                        <img src="/static/favicon.svg" alt="Jellytag" class="w-5 h-5">
+                    </div>
+                    <span class="font-bold text-white text-base sm:text-lg tracking-tight group-hover:text-blue-200 transition">Jellytag</span>
+                </a>
+                <!-- Navigation Desktop -->
+                <nav class="hidden sm:flex items-center gap-6 text-sm font-medium">
+                    <button onclick="switchTab('library')" id="nav-library" class="nav-btn text-blue-400 flex items-center gap-2 transition">
+                        <i data-lucide="library" class="w-4 h-4"></i> Bibliothèque
+                    </button>
+                    <button onclick="switchTab('scan')" id="nav-scan" class="nav-btn text-slate-400 hover:text-white flex items-center gap-2 transition">
+                        <i data-lucide="folder-sync" class="w-4 h-4"></i> Fichiers
+                    </button>
+                    <button onclick="switchTab('tools')" id="nav-tools" class="nav-btn text-slate-400 hover:text-white flex items-center gap-2 transition">
+                        <i data-lucide="git-compare" class="w-4 h-4"></i> Outils
+                    </button>
+                </nav>
+
+                <div class="flex items-center gap-2">
+                    <button onclick="logout()" title="Déconnexion"
+                        class="px-2.5 py-1.5 rounded-lg bg-red-500/10 sm:bg-transparent border border-red-500/20 sm:border-0 text-red-400 hover:text-red-300 flex items-center gap-1.5 text-xs sm:text-sm font-medium transition">
+                        <i data-lucide="log-out" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">Déconnexion</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- NAVIGATION MOBILE FIXE EN BAS -->
+        <nav class="sm:hidden fixed bottom-0 inset-x-0 z-30 bg-[#0d1424] border-t border-slate-800 pb-safe">
+            <div class="grid grid-cols-3 h-16">
+                <button onclick="switchTab('library')" id="m-nav-library"
+                    class="flex flex-col items-center justify-center gap-1 text-blue-400 text-[11px] font-medium transition">
+                    <i data-lucide="library" class="w-5 h-5"></i>
+                    <span>Bibliothèque</span>
+                </button>
+                <button onclick="switchTab('scan')" id="m-nav-scan"
+                    class="flex flex-col items-center justify-center gap-1 text-slate-400 text-[11px] font-medium transition">
+                    <i data-lucide="folder-sync" class="w-5 h-5"></i>
+                    <span>Fichiers</span>
+                </button>
+                <button onclick="switchTab('tools')" id="m-nav-tools"
+                    class="flex flex-col items-center justify-center gap-1 text-slate-400 text-[11px] font-medium transition">
+                    <i data-lucide="git-compare" class="w-5 h-5"></i>
+                    <span>Outils</span>
+                </button>
+            </div>
+        </nav>
+
+        <main class="max-w-7xl w-full mx-auto px-3 sm:px-6 pt-4 sm:pt-8 pb-24 sm:pb-10 flex-1 space-y-4 sm:space-y-6">
+
+            <!-- ==================== ONGLET 1 : BIBLIOTHÈQUE & TAG (HOME) ==================== -->
+            <section id="tab-library" class="space-y-4">
+                <!-- NIVEAU 1 : GRANDES CARTES KPI (MASQUÉES SI 0, PÉRIMÈTRE GLOBAL PERSISTANT) -->
+                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-9 kpi-grid gap-2 sm:gap-2.5">
+                    <div onclick="setMissingFilter('all')" id="kpi-all" class="card-panel kpi-active rounded-xl px-3 py-2.5 flex items-center justify-between lg:flex-col lg:items-center lg:justify-center lg:text-center gap-1 cursor-pointer transition hover:border-blue-500/50 select-none">
+                        <div class="flex items-center gap-1.5 text-[11px] font-medium text-emerald-400 min-w-0">
+                            <i data-lucide="check-circle-2" class="w-3.5 h-3.5 shrink-0"></i>
+                            <span class="truncate">Toutes</span>
+                        </div>
+                        <div id="stat-total" class="text-base sm:text-lg font-bold text-white font-mono">0</div>
+                    </div>
+
+                    <div onclick="setMissingFilter('missing_title')" id="kpi-missing_title" class="hidden card-panel rounded-xl px-3 py-2.5 flex items-center justify-between lg:flex-col lg:items-center lg:justify-center lg:text-center gap-1 cursor-pointer transition hover:border-blue-500/50 select-none">
+                        <div class="flex items-center gap-1.5 text-[11px] font-medium text-orange-400 min-w-0">
+                            <i data-lucide="file-question" class="w-3.5 h-3.5 shrink-0"></i>
+                            <span class="truncate">Sans titre</span>
+                        </div>
+                        <div id="stat-missing-title" class="text-base sm:text-lg font-bold text-orange-400 font-mono">0</div>
+                    </div>
+
+                    <div onclick="setMissingFilter('missing_artist')" id="kpi-missing_artist" class="hidden card-panel rounded-xl px-3 py-2.5 flex items-center justify-between lg:flex-col lg:items-center lg:justify-center lg:text-center gap-1 cursor-pointer transition hover:border-blue-500/50 select-none">
+                        <div class="flex items-center gap-1.5 text-[11px] font-medium text-amber-400 min-w-0">
+                            <i data-lucide="user-x" class="w-3.5 h-3.5 shrink-0"></i>
+                            <span class="truncate">Sans artiste</span>
+                        </div>
+                        <div id="stat-missing-artist" class="text-base sm:text-lg font-bold text-amber-400 font-mono">0</div>
+                    </div>
+
+                    <div onclick="setMissingFilter('missing_album')" id="kpi-missing_album" class="hidden card-panel rounded-xl px-3 py-2.5 flex items-center justify-between lg:flex-col lg:items-center lg:justify-center lg:text-center gap-1 cursor-pointer transition hover:border-blue-500/50 select-none">
+                        <div class="flex items-center gap-1.5 text-[11px] font-medium text-purple-400 min-w-0">
+                            <i data-lucide="disc" class="w-3.5 h-3.5 shrink-0"></i>
+                            <span class="truncate">Sans album</span>
+                        </div>
+                        <div id="stat-missing-album" class="text-base sm:text-lg font-bold text-purple-400 font-mono">0</div>
+                    </div>
+
+                    <div onclick="setMissingFilter('missing_year')" id="kpi-missing_year" class="hidden card-panel rounded-xl px-3 py-2.5 flex items-center justify-between lg:flex-col lg:items-center lg:justify-center lg:text-center gap-1 cursor-pointer transition hover:border-blue-500/50 select-none">
+                        <div class="flex items-center gap-1.5 text-[11px] font-medium text-sky-400 min-w-0">
+                            <i data-lucide="calendar-off" class="w-3.5 h-3.5 shrink-0"></i>
+                            <span class="truncate">Sans année</span>
+                        </div>
+                        <div id="stat-missing-year" class="text-base sm:text-lg font-bold text-sky-400 font-mono">0</div>
+                    </div>
+
+                    <div onclick="setMissingFilter('missing_genre')" id="kpi-missing_genre" class="hidden card-panel rounded-xl px-3 py-2.5 flex items-center justify-between lg:flex-col lg:items-center lg:justify-center lg:text-center gap-1 cursor-pointer transition hover:border-blue-500/50 select-none">
+                        <div class="flex items-center gap-1.5 text-[11px] font-medium text-violet-400 min-w-0">
+                            <i data-lucide="tag" class="w-3.5 h-3.5 shrink-0"></i>
+                            <span class="truncate">Sans genre</span>
+                        </div>
+                        <div id="stat-missing-genre" class="text-base sm:text-lg font-bold text-violet-400 font-mono">0</div>
+                    </div>
+
+                    <div onclick="setMissingFilter('missing_cover')" id="kpi-missing_cover" class="hidden card-panel rounded-xl px-3 py-2.5 flex items-center justify-between lg:flex-col lg:items-center lg:justify-center lg:text-center gap-1 cursor-pointer transition hover:border-blue-500/50 select-none">
+                        <div class="flex items-center gap-1.5 text-[11px] font-medium text-red-400 min-w-0">
+                            <i data-lucide="image-off" class="w-3.5 h-3.5 shrink-0"></i>
+                            <span class="truncate">Sans pochette</span>
+                        </div>
+                        <div id="stat-missing-cover" class="text-base sm:text-lg font-bold text-red-400 font-mono">0</div>
+                    </div>
+
+                    <div onclick="setMissingFilter('low_cover')" id="kpi-low_cover" title="Pochette < 400 px ou non carrée (écart > 10 %, ex: miniature YouTube)" class="hidden card-panel rounded-xl px-3 py-2.5 flex items-center justify-between lg:flex-col lg:items-center lg:justify-center lg:text-center gap-1 cursor-pointer transition hover:border-blue-500/50 select-none">
+                        <div class="flex items-center gap-1.5 text-[11px] font-medium text-pink-400 min-w-0">
+                            <i data-lucide="crop" class="w-3.5 h-3.5 shrink-0"></i>
+                            <span class="truncate">Dim. Pochette</span>
+                        </div>
+                        <div id="stat-low-cover" class="text-base sm:text-lg font-bold text-pink-400 font-mono">0</div>
+                    </div>
+
+                    <div onclick="setMissingFilter('low_quality')" id="kpi-low_quality" title="MP3/WMA ≤ 128 kbps ou AAC/Opus/OGG < 96 kbps" class="hidden card-panel rounded-xl px-3 py-2.5 flex items-center justify-between lg:flex-col lg:items-center lg:justify-center lg:text-center gap-1 cursor-pointer transition hover:border-blue-500/50 select-none">
+                        <div class="flex items-center gap-1.5 text-[11px] font-medium text-rose-400 min-w-0">
+                            <i data-lucide="gauge" class="w-3.5 h-3.5 shrink-0"></i>
+                            <span class="truncate">Bitrate faible</span>
+                        </div>
+                        <div id="stat-low-quality" class="text-base sm:text-lg font-bold text-rose-400 font-mono">0</div>
+                    </div>
+
+                    <div onclick="setMissingFilter('missing_lrc')" id="kpi-missing_lrc" title="Aucun fichier .lrc ni paroles embarquées dans les tags" class="hidden card-panel rounded-xl px-3 py-2.5 flex items-center justify-between lg:flex-col lg:items-center lg:justify-center lg:text-center gap-1 cursor-pointer transition hover:border-blue-500/50 select-none">
+                        <div class="flex items-center gap-1.5 text-[11px] font-medium text-cyan-400 min-w-0">
+                            <i data-lucide="file-text" class="w-3.5 h-3.5 shrink-0"></i>
+                            <span class="truncate">Sans paroles</span>
+                        </div>
+                        <div id="stat-missing-lrc" class="text-base sm:text-lg font-bold text-cyan-400 font-mono">0</div>
+                    </div>
+                </div>
+
+                <!-- NIVEAU 2 : 3 ONGLETS PLEINE LARGEUR (1/3 CHACUN, NOM À GAUCHE + PILULE À DROITE) -->
+                <div class="grid grid-cols-3 gap-2 sm:gap-3">
+                    <button type="button" onclick="setLibraryView('tracks')" id="view-tracks"
+                        class="px-3 sm:px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-semibold flex items-center justify-between gap-2 transition bg-blue-600/15 border-blue-500 text-white shadow-sm">
+                        <span class="flex items-center gap-2 truncate">
+                            <i data-lucide="music" class="w-4 h-4 text-blue-400 shrink-0 hidden sm:inline"></i>
+                            <span class="truncate">Pistes</span>
+                        </span>
+                        <span id="tab-pill-tracks" class="px-2 py-0.5 rounded-full text-[11px] font-mono bg-blue-500/25 text-blue-200 shrink-0">0</span>
+                    </button>
+
+                    <button type="button" onclick="setLibraryView('albums')" id="view-albums"
+                        class="px-3 sm:px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-semibold flex items-center justify-between gap-2 transition bg-[#111827] border-slate-800 text-slate-300 hover:border-slate-700 hover:text-white">
+                        <span class="flex items-center gap-2 truncate">
+                            <i data-lucide="disc" class="w-4 h-4 text-slate-400 shrink-0 hidden sm:inline"></i>
+                            <span class="truncate">Albums</span>
+                        </span>
+                        <span id="tab-pill-albums" class="px-2 py-0.5 rounded-full text-[11px] font-mono bg-slate-800 text-slate-300 shrink-0">0</span>
+                    </button>
+
+                    <button type="button" onclick="setLibraryView('artists')" id="view-artists"
+                        class="px-3 sm:px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-semibold flex items-center justify-between gap-2 transition bg-[#111827] border-slate-800 text-slate-300 hover:border-slate-700 hover:text-white">
+                        <span class="flex items-center gap-2 truncate">
+                            <i data-lucide="mic-2" class="w-4 h-4 text-slate-400 shrink-0 hidden sm:inline"></i>
+                            <span class="truncate">Artistes</span>
+                        </span>
+                        <span id="tab-pill-artists" class="px-2 py-0.5 rounded-full text-[11px] font-mono bg-slate-800 text-slate-300 shrink-0">0</span>
+                    </button>
+                </div>
+
+                <!-- NIVEAU 3 : BARRE D'OUTILS UNIFIÉE (FILTRES, TRI, RECHERCHE & ÉDITION DE MASSE SUR 1 LIGNE) -->
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pt-1">
+                    <!-- Gauche : Sous-filtres contextuels & badge de ciblage -->
+                    <div class="flex flex-wrap items-center gap-2">
+                        <!-- Badge actif lors d'un clic sur "Filtrer les pistes de cet album / artiste" -->
+                        <div id="active-entity-scope-pill" class="hidden px-2.5 py-1.5 rounded-xl bg-blue-500/15 border border-blue-500/40 text-blue-200 text-xs font-medium flex items-center gap-1.5">
+                            <i data-lucide="list-filter" class="w-3.5 h-3.5 text-blue-400 shrink-0"></i>
+                            <span id="active-entity-scope-label" class="truncate max-w-[220px]"></span>
+                            <button type="button" onclick="clearEntityScopeFilter()" title="Retirer ce filtre" class="ml-0.5 text-blue-300 hover:text-white">
+                                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+
+                        <!-- Filtres spécifiques Albums -->
+                        <div id="albums-controls-bar" class="hidden flex flex-wrap items-center gap-2">
+                            <button type="button" id="btn-album-multi-cover" onclick="toggleAlbumMultiCoverFilter()"
+                                class="px-2.5 py-1.5 rounded-xl bg-[#111827] hover:border-amber-500/40 border border-slate-800 text-slate-300 text-xs font-medium flex items-center gap-1.5 transition disabled:opacity-40 disabled:pointer-events-none">
+                                <i data-lucide="layers" class="w-3.5 h-3.5 text-amber-400"></i>
+                                <span>Plusieurs pochettes</span>
+                                <span id="album-multi-cover-count" class="px-1.5 py-0.5 rounded-md bg-slate-800/90 text-[10px] font-mono text-slate-200">0</span>
+                            </button>
+
+                            <button type="button" id="btn-album-multi-track" onclick="toggleAlbumMultiTrackFilter()"
+                                class="px-2.5 py-1.5 rounded-xl bg-[#111827] hover:border-blue-500/40 border border-slate-800 text-slate-300 text-xs font-medium flex items-center gap-1.5 transition disabled:opacity-40 disabled:pointer-events-none">
+                                <i data-lucide="list-music" class="w-3.5 h-3.5 text-blue-400"></i>
+                                <span>Plusieurs pistes</span>
+                                <span id="album-multi-track-count" class="px-1.5 py-0.5 rounded-md bg-slate-800/90 text-[10px] font-mono text-slate-200">0</span>
+                            </button>
+
+                            <button type="button" id="btn-album-multi-album-artist" onclick="toggleAlbumMultiAlbumArtistFilter()"
+                                class="px-2.5 py-1.5 rounded-xl bg-[#111827] hover:border-purple-500/40 border border-slate-800 text-slate-300 text-xs font-medium flex items-center gap-1.5 transition disabled:opacity-40 disabled:pointer-events-none">
+                                <i data-lucide="users" class="w-3.5 h-3.5 text-purple-400"></i>
+                                <span>Plusieurs artistes d'album</span>
+                                <span id="album-multi-album-artist-count" class="px-1.5 py-0.5 rounded-md bg-slate-800/90 text-[10px] font-mono text-slate-200">0</span>
+                            </button>
+                        </div>
+
+                        <!-- Filtres spécifiques Artistes -->
+                        <div id="artists-controls-bar" class="hidden flex flex-wrap items-center gap-2">
+                            <button type="button" id="btn-artist-no-photo" onclick="toggleArtistNoPhotoFilter()"
+                                class="px-2.5 py-1.5 rounded-xl bg-[#111827] hover:border-amber-500/40 border border-slate-800 text-slate-300 text-xs font-medium flex items-center gap-1.5 transition disabled:opacity-40 disabled:pointer-events-none">
+                                <i data-lucide="user-x" class="w-3.5 h-3.5 text-amber-400"></i>
+                                <span>Sans image</span>
+                                <span id="artist-no-photo-count" class="px-1.5 py-0.5 rounded-md bg-slate-800/90 text-[10px] font-mono text-slate-200">0</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Droite : Tri, Recherche & Édition de masse -->
+                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 lg:ml-auto">
+                        <div id="tracks-sort-mobile-wrapper" class="md:hidden flex items-center gap-1.5">
+                            <select id="track-sort-select" onchange="onMobileTrackSortChange(this.value)" title="Trier les pistes"
+                                class="flex-1 px-3 py-2 rounded-xl bg-[#111827] border border-slate-800 text-xs text-slate-200 focus:outline-none focus:border-blue-500">
+                                <option value="last_modified:desc">Tri : Modifié (↓ récent)</option>
+                                <option value="last_modified:asc">Tri : Modifié (↑ ancien)</option>
+                                <option value="artist:asc">Tri : Artiste (A → Z)</option>
+                                <option value="artist:desc">Tri : Artiste (Z → A)</option>
+                                <option value="title:asc">Tri : Titre (A → Z)</option>
+                                <option value="title:desc">Tri : Titre (Z → A)</option>
+                                <option value="album:asc">Tri : Album (A → Z)</option>
+                                <option value="album:desc">Tri : Album (Z → A)</option>
+                                <option value="track_number:asc">Tri : N° piste (↑)</option>
+                                <option value="track_number:desc">Tri : N° piste (↓)</option>
+                                <option value="year:desc">Tri : Année (↓ récent)</option>
+                                <option value="year:asc">Tri : Année (↑ ancien)</option>
+                                <option value="duration:desc">Tri : Durée (↓)</option>
+                                <option value="duration:asc">Tri : Durée (↑)</option>
+                                <option value="cover_dim:desc">Tri : Dim. cover (↓)</option>
+                                <option value="cover_dim:asc">Tri : Dim. cover (↑)</option>
+                                <option value="bitrate:desc">Tri : Bitrate (↓)</option>
+                                <option value="bitrate:asc">Tri : Bitrate (↑)</option>
+                                <option value="lyrics:desc">Tri : Avec paroles d'abord</option>
+                                <option value="lyrics:asc">Tri : Sans paroles d'abord</option>
+                            </select>
+                        </div>
+
+                        <div id="albums-sort-wrapper" class="hidden flex items-center">
+                            <select id="album-sort-select" onchange="setAlbumSort(this.value)" title="Ordre de tri des albums"
+                                class="w-full sm:w-auto px-3 py-2 sm:py-1.5 rounded-xl bg-[#111827] border border-slate-800 text-xs text-slate-200 focus:outline-none focus:border-blue-500">
+                                <option value="alpha">Tri : Nom (A → Z)</option>
+                                <option value="tracks_desc">Tri : Pistes (↓)</option>
+                                <option value="tracks_asc">Tri : Pistes (↑)</option>
+                            </select>
+                        </div>
+
+                        <div id="library-filter-wrapper" class="flex items-center w-full sm:w-auto">
+                            <select id="library-filter-select" onchange="setSelectedLibraryFilter(this.value)" title="Filtrer par bibliothèque musicale"
+                                class="w-full sm:w-auto max-w-[220px] px-3 py-2 sm:py-1.5 rounded-xl bg-[#111827] border border-slate-800 text-xs text-sky-300 font-medium focus:outline-none focus:border-blue-500">
+                                <option value="">Toutes les bibliothèques</option>
+                            </select>
+                        </div>
+
+                        <div class="relative w-full sm:w-72">
+                            <i id="library-search-icon" data-lucide="search" class="w-4 h-4 text-slate-500 absolute left-3 top-2.5 sm:top-2"></i>
+                            <span id="library-search-spinner" class="hidden absolute left-3 top-2.5 sm:top-2 text-blue-400">
+                                <svg class="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none">
+                                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
+                                    <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path>
+                                </svg>
+                            </span>
+                            <input type="text" id="library-search" oninput="onSearchInput()"
+                                placeholder='Rechercher ("casse", /exact/)...'
+                                title='Guillemets "..." pour la casse exacte ; / au début ou à la fin (/texte/) pour exclure ce qui précède ou suit'
+                                class="w-full pl-9 pr-8 py-2 sm:py-1.5 text-base sm:text-xs rounded-xl bg-[#111827] border border-slate-800 text-white focus:outline-none focus:border-blue-500">
+                            <button id="clear-search-btn" onclick="clearSearch()" title="Effacer la recherche"
+                                class="hidden absolute right-2.5 top-2.5 sm:top-1.5 text-slate-400 hover:text-white p-0.5">
+                                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+
+                        <button type="button" id="btn-edit-filtered-tracks" onclick="openFilteredTracksModal()"
+                            class="px-3 py-2 sm:py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 disabled:opacity-40 disabled:pointer-events-none text-slate-200 text-xs font-medium flex items-center justify-center gap-1.5 shrink-0 transition">
+                            <i data-lucide="edit-3" class="w-3.5 h-3.5 text-blue-400"></i>
+                            <span id="btn-edit-filtered-tracks-label">Éditer (0)</span>
+                        </button>
+
+                        <button type="button" id="btn-edit-filtered-albums" onclick="openFilteredAlbumsModal()"
+                            class="hidden px-3 py-2 sm:py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 disabled:opacity-40 disabled:pointer-events-none text-slate-200 text-xs font-medium flex items-center justify-center gap-1.5 shrink-0 transition">
+                            <i data-lucide="edit-3" class="w-3.5 h-3.5 text-blue-400"></i>
+                            <span id="btn-edit-filtered-albums-label">Éditer (0)</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- CONTENEUR PRINCIPAL SANS SUR-ENCADREMENT INUTILE -->
+                <div id="library-content"></div>
+            </section>
+
+            <!-- ==================== ONGLET 2 : SCAN & IMPORT ==================== -->
+            <section id="tab-scan" class="space-y-4 sm:space-y-6 hidden">
+                <div class="flex items-center gap-2.5">
+                    <i data-lucide="folder-sync" class="w-5 h-5 sm:w-6 sm:h-6 text-blue-400 sm:text-white"></i>
+                    <h2 class="text-lg sm:text-2xl font-bold text-white">Fichiers</h2>
+                </div>
+
+                <div class="card-panel rounded-2xl p-4 sm:p-6 shadow-xl space-y-5 sm:space-y-6">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 text-sm sm:text-base font-semibold text-white">
+                            <i data-lucide="sliders-horizontal" class="w-4 h-4 text-slate-400"></i>
+                            <span>Synchronisation & Import</span>
+                        </div>
+                        <span id="global-status-pill" class="px-3 py-1 rounded-full text-xs bg-[#0b1120] border border-slate-700 text-blue-400 flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full bg-emerald-500"></span> Prêt
+                        </span>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+                        <!-- CARTE GAUCHE : SCAN JELLYFIN -->
+                        <div class="card-sub rounded-xl p-4 sm:p-5 flex flex-col justify-between space-y-4 sm:space-y-5">
+                            <div class="space-y-3.5">
+                                <div class="flex items-start gap-3">
+                                    <div class="w-10 h-10 rounded-lg bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400 shrink-0">
+                                        <i data-lucide="scan" class="w-5 h-5"></i>
+                                    </div>
+                                    <div class="min-w-0 flex-1 space-y-2">
+                                        <div>
+                                            <h3 class="font-semibold text-white text-sm sm:text-base">Indexation, Préparation & Optimisation</h3>
+                                            <p class="text-xs text-slate-400 mt-0.5">Analyse le dossier musical et prépare automatiquement l'audio, les tags, les visuels et les métadonnées pour Jellyfin.</p>
+                                        </div>
+                                        <div class="space-y-2 pt-1">
+                                            <span class="text-[11px] font-medium text-slate-300 flex items-center gap-1.5">
+                                                <i data-lucide="library" class="w-3.5 h-3.5 text-blue-400"></i>
+                                                <span>Bibliothèques musicales (racines)</span>
+                                            </span>
+                                            <div id="music-libraries-list" class="space-y-1.5 max-h-36 overflow-y-auto text-xs"></div>
+                                            <div class="flex flex-col sm:flex-row gap-1.5">
+                                                <input type="text" id="new-library-name" placeholder="Nom (ex: Jazz)" class="sm:w-36 px-2.5 py-1.5 text-xs rounded-lg bg-[#111827] border border-slate-700 text-white focus:outline-none focus:border-blue-500">
+                                                <input type="text" id="new-library-path" placeholder="/medias/Jazz" onkeydown="if(event.key==='Enter'){ event.preventDefault(); addMusicLibrary(); }" class="flex-1 min-w-0 px-2.5 py-1.5 text-xs font-mono rounded-lg bg-[#111827] border border-slate-700 text-sky-300 focus:outline-none focus:border-blue-500">
+                                                <button type="button" onclick="addMusicLibrary()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-white shrink-0">Ajouter</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <details class="rounded-xl bg-[#111827] border border-slate-800 group">
+                                    <summary class="px-3 py-2.5 cursor-pointer list-none flex items-center justify-between gap-2 text-xs font-medium text-slate-200 hover:text-white select-none">
+                                        <span class="flex items-center gap-2">
+                                            <i data-lucide="info" class="w-3.5 h-3.5 text-blue-400 shrink-0"></i>
+                                            <span>Informations</span>
+                                        </span>
+                                        <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 transition-transform group-open:rotate-180 shrink-0"></i>
+                                    </summary>
+                                    <div class="px-3 pb-3 pt-2 border-t border-slate-800/80 space-y-2 text-[11px] text-slate-300 leading-relaxed">
+                                        <div class="flex items-start gap-2">
+                                            <i data-lucide="volume-2" class="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5"></i>
+                                            <span><strong class="text-white">Audio & streaming :</strong> optimisation <code class="font-mono text-slate-200">faststart</code> sans réencodage des M4A/MP4, normalisation <strong class="text-slate-200">ReplayGain EBU R128</strong> (piste & album) et empreintes acoustiques Chromaprint (doublons).</span>
+                                        </div>
+                                        <div class="flex items-start gap-2">
+                                            <i data-lucide="tag" class="w-3.5 h-3.5 text-purple-400 shrink-0 mt-0.5"></i>
+                                            <span><strong class="text-white">Tags Jellyfin :</strong> nettoyage des valeurs génériques (<code class="font-mono text-slate-200">Track XX</code>, <code class="font-mono text-slate-200">Inconnu</code>, <code class="font-mono text-slate-200">0000</code>) et commentaires spams, tags de tri sans articles/accents (<code class="font-mono text-slate-200">*SORT</code>), détection <code class="font-mono text-slate-200">DISCNUMBER</code>, marquage <code class="font-mono text-slate-200">COMPILATION</code> et séparation des <code class="font-mono text-slate-200">feat.</code> / multi-artistes.</span>
+                                        </div>
+                                        <div class="flex items-start gap-2">
+                                            <i data-lucide="image" class="w-3.5 h-3.5 text-cyan-400 shrink-0 mt-0.5"></i>
+                                            <span><strong class="text-white">Visuels, paroles & NFO :</strong> synchro bidirectionnelle <code class="font-mono text-slate-200">cover.jpg</code> ↔ tags (conversion en JPEG standard, garde la meilleure résolution) et <code class="font-mono text-slate-200">.lrc</code> ↔ paroles embarquées, mise à jour <code class="font-mono text-slate-200">album.nfo</code> & <code class="font-mono text-slate-200">artist.nfo</code>, photo artiste <code class="font-mono text-slate-200">folder.jpg</code> auto (Deezer ≥ 95 %) et atlas de miniatures.</span>
+                                        </div>
+                                        <div class="flex items-start gap-2">
+                                            <i data-lucide="folder-tree" class="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5"></i>
+                                            <span><strong class="text-white">Rangement & Title Case :</strong> normalisation en Title Case et classement dans <code class="font-mono text-slate-200">Artiste/Album/01 - Titre.ext</code> (<code class="font-mono text-slate-200">1-01</code> si multi-disque), déplacement de <code class="font-mono text-slate-200">.lrc</code> / <code class="font-mono text-slate-200">cover.jpg</code> / <code class="font-mono text-slate-200">.nfo</code> et conservation du fichier le plus volumineux en cas de doublon.</span>
+                                        </div>
+                                        <div class="flex items-start gap-2">
+                                            <i data-lucide="folder-sync" class="w-3.5 h-3.5 text-blue-400 shrink-0 mt-0.5"></i>
+                                            <span><strong class="text-white">Hygiène & serveur :</strong> suppression des fichiers vides (0 octet) et dossiers orphelins, retrait des suffixes <code class="font-mono text-slate-200">(1)</code>/<code class="font-mono text-slate-200">(2)</code> et notification ciblée de Jellyfin en fin de scan.</span>
+                                        </div>
+                                    </div>
+                                </details>
+
+                                <div class="space-y-2">
+                                    <label class="flex items-start gap-3 p-3 rounded-xl bg-[#111827] border border-slate-800 cursor-pointer">
+                                        <input type="checkbox" id="scan-force" class="w-5 h-5 sm:w-4 sm:h-4 rounded accent-blue-600 shrink-0 mt-0.5">
+                                        <span class="text-xs text-slate-300"><strong class="text-white">Forcer la revérification complète (Rebuild)</strong> — réindexe toute la base, retraite les fichiers inchangés et régénère toutes les planches de l'atlas.</span>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <button id="btn-start-scan" onclick="startScan()" class="w-full py-3 sm:py-2.5 px-4 bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white font-medium text-sm rounded-xl transition flex items-center justify-center gap-2">
+                                <i data-lucide="search" class="w-4 h-4"></i> Lancer le Scan
+                            </button>
+                        </div>
+
+                        <!-- CARTE DROITE : IMPORTATION DEPUIS SOURCES -->
+                        <div class="card-sub rounded-xl p-4 sm:p-5 flex flex-col justify-between space-y-4">
+                            <div class="space-y-3">
+                                <div class="flex items-start gap-3">
+                                    <div class="w-10 h-10 rounded-lg bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400 shrink-0">
+                                        <i data-lucide="folder-input" class="w-5 h-5"></i>
+                                    </div>
+                                    <div>
+                                        <h3 class="font-semibold text-white text-sm sm:text-base">Importation depuis Sources</h3>
+                                        <p class="text-xs text-slate-400 mt-0.5">Copie depuis les dossiers sources vers Jellyfin avec classement et création .nfo.</p>
+                                    </div>
+                                </div>
+
+                                <!-- Ajout d'un dossier source (empilé sur mobile) -->
+                                <div class="space-y-2">
+                                    <div class="flex flex-col sm:flex-row gap-2">
+                                        <input type="text" id="new-source-path" placeholder="/import/nouveaux_albums"
+                                            class="flex-1 min-w-0 px-3 py-2 sm:py-1.5 text-base sm:text-xs rounded-xl bg-[#111827] border border-slate-700 text-white focus:outline-none focus:border-blue-500">
+                                        <select id="new-source-library" title="Bibliothèque cible"
+                                            class="sm:w-44 px-2.5 py-2 sm:py-1.5 text-xs rounded-xl bg-[#111827] border border-slate-700 text-sky-300 focus:outline-none focus:border-blue-500 shrink-0">
+                                            <option value="">Bibliothèque par défaut</option>
+                                        </select>
+                                        <button onclick="addImportSource()" class="px-4 py-2 sm:py-1.5 bg-slate-800 hover:bg-slate-700 text-white text-xs font-medium rounded-xl shrink-0">
+                                            Ajouter
+                                        </button>
+                                    </div>
+                                    <div class="flex flex-wrap items-center gap-4 px-1">
+                                        <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                                            <input type="checkbox" id="new-source-auto" class="w-4 h-4 accent-blue-600"> Auto
+                                        </label>
+                                        <label class="flex items-center gap-2 text-xs text-amber-300/90 cursor-pointer" title="Vérifie l'empreinte SHA-256 avant de supprimer le fichier source">
+                                            <input type="checkbox" id="new-source-delete" class="w-4 h-4 accent-amber-500"> Supprimer la source (vérif. hash)
+                                        </label>
+                                    </div>
+                                </div>
+
+                                <!-- Liste des dossiers sources configurés -->
+                                <div id="import-sources-list" class="space-y-1.5 max-h-36 overflow-y-auto text-xs"></div>
+                            </div>
+
+                            <button id="btn-start-import" onclick="startImport()" class="w-full py-3 sm:py-2.5 px-4 bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white font-medium text-sm rounded-xl transition flex items-center justify-center gap-2">
+                                <i data-lucide="copy" class="w-4 h-4"></i> Lancer l'Import (One-Time)
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- CADRE TÉLÉCHARGEMENT DIRECT (RECHERCHE TEXTE, PISTE OU PLAYLIST YT / YT MUSIC) -->
+                <div class="card-panel rounded-2xl p-4 sm:p-6 shadow-xl space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-9 h-9 rounded-xl bg-cyan-500/10 border border-cyan-500/25 flex items-center justify-center text-cyan-400 shrink-0">
+                                <i data-lucide="download-cloud" class="w-4 h-4"></i>
+                            </div>
+                            <div>
+                                <h3 class="text-xs sm:text-sm font-semibold text-white">Recherche et téléchargement YouTube Music</h3>
+                                <p class="text-[11px] text-slate-400">Rechercher par mots-clés ou coller un lien (piste ou playlist)</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div role="search" class="flex flex-col sm:flex-row gap-2.5">
+                        <div class="relative flex-1">
+                            <i id="direct-yt-input-icon" data-lucide="search" class="w-4 h-4 text-slate-500 absolute left-3 top-3 sm:top-2.5"></i>
+                            <input type="search" id="direct-yt-input" oninput="onDirectInputChange()"
+                                onkeydown="if(event.key==='Enter'){ event.preventDefault(); submitDirectInput(); }"
+                                autocomplete="off" data-bwignore="true" data-1p-ignore data-lpignore="true"
+                                placeholder="Colle une URL YouTube / YT Music (piste ou playlist) ou saisis une recherche..."
+                                class="w-full pl-9 pr-9 py-2.5 sm:py-2 text-base sm:text-sm rounded-xl bg-[#0b1120] border border-slate-700 text-white focus:outline-none focus:border-cyan-500 [&::-webkit-search-cancel-button]:hidden">
+                            <button type="button" id="clear-direct-input-btn" onclick="clearDirectInput()" title="Effacer"
+                                class="hidden absolute right-2.5 top-2.5 sm:top-2 text-slate-400 hover:text-white p-0.5">
+                                <i data-lucide="x" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                        <select id="direct-target-library" title="Bibliothèque cible" class="w-full sm:w-48 py-2.5 sm:py-2 px-3 text-xs rounded-xl bg-[#0b1120] border border-slate-700 text-slate-200 focus:outline-none focus:border-cyan-500 shrink-0"><option value="">Bibliothèque par défaut</option></select>
+                        <button type="button" id="btn-direct-submit" onclick="submitDirectInput()"
+                            class="w-full sm:w-auto py-2.5 px-4 bg-cyan-600 hover:bg-cyan-500 active:bg-cyan-700 text-white text-xs sm:text-sm font-semibold rounded-xl flex items-center justify-center gap-2 shrink-0 transition">
+                            <i id="btn-direct-submit-icon" data-lucide="search" class="w-4 h-4"></i>
+                            <span id="btn-direct-submit-label">Rechercher</span>
+                        </button>
+                    </div>
+
+                    <div id="direct-results-box" class="hidden space-y-2 pt-2 border-t border-slate-800/70">
+                        <div class="flex items-center justify-between gap-2 text-[11px] text-slate-400">
+                            <span id="direct-results-title" class="font-semibold uppercase tracking-wider truncate">Résultats</span>
+                            <div class="flex items-center gap-2 shrink-0">
+                                <span id="direct-results-count" class="font-mono"></span>
+                                <button type="button" onclick="closeDirectResultsBox()" title="Fermer les résultats"
+                                    class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 text-[11px] font-medium inline-flex items-center gap-1 transition">
+                                    <i data-lucide="x" class="w-3 h-3"></i>
+                                    <span>Fermer</span>
+                                </button>
+                            </div>
+                        </div>
+                        <div id="direct-results-list" class="space-y-2 max-h-80 overflow-y-auto pr-0.5"></div>
+                    </div>
+                </div>
+
+                <!-- BARRE DE PROGRESSION DES TÂCHES EN COURS -->
+                <div class="card-panel rounded-2xl p-4 sm:p-6 shadow-xl space-y-3">
+                    <div class="flex items-center gap-2 text-xs font-bold tracking-wider uppercase text-blue-400">
+                        <i data-lucide="zap" class="w-4 h-4"></i> Traitements en cours
+                    </div>
+                    <div id="tasks-progress-list" class="space-y-2.5 text-xs text-slate-400">
+                        Aucun traitement actif.
+                    </div>
+                </div>
+
+                <!-- HISTORIQUE GLOBAL UNIFIÉ (30 DERNIERS JOURS) -->
+                <div class="card-panel rounded-2xl p-4 sm:p-6 shadow-xl space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="flex items-center gap-2 text-xs sm:text-sm font-semibold text-white">
+                            <i data-lucide="history" class="w-4 h-4 text-blue-400 shrink-0"></i>
+                            <span>Historique des ajouts & téléchargements (30 derniers jours)</span>
+                            <span id="history-total-badge" class="px-2 py-0.5 rounded-full text-[11px] font-mono bg-[#0b1120] border border-slate-700 text-slate-300">0</span>
+                        </div>
+                        <div class="flex items-center gap-2 self-start sm:self-auto">
+                            <button type="button" id="btn-purge-history" onclick="purgeImportHistory()"
+                                class="px-3 py-1.5 rounded-xl bg-red-600/15 hover:bg-red-600/30 border border-red-500/30 text-xs text-red-300 hover:text-red-200 font-medium flex items-center gap-1.5 transition">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                <span>Purger</span>
+                            </button>
+                            <button type="button" id="btn-refresh-history" onclick="loadImportHistory(true)"
+                                class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200 font-medium flex items-center gap-1.5 transition">
+                                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                                <span>Actualiser</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-2 border-t border-slate-800/70">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" id="hist-filter-all" onclick="setImportHistoryFilter('all')"
+                                class="px-3 py-1.5 rounded-xl bg-blue-600 text-white border border-blue-500 text-xs font-medium flex items-center gap-1.5 transition">
+                                <span>Tous</span>
+                                <span id="history-count-all" class="px-1.5 py-0.5 rounded-md bg-black/25 text-[10px] font-mono">0</span>
+                            </button>
+                            <button type="button" id="hist-filter-import" onclick="setImportHistoryFilter('import')"
+                                class="px-3 py-1.5 rounded-xl bg-[#0b1120] hover:border-emerald-500/40 border border-slate-700 text-slate-300 text-xs font-medium flex items-center gap-1.5 transition">
+                                <i data-lucide="folder-input" class="w-3.5 h-3.5 text-emerald-400"></i>
+                                <span>Via Import</span>
+                                <span id="history-count-import" class="px-1.5 py-0.5 rounded-md bg-slate-800 text-[10px] font-mono text-slate-200">0</span>
+                            </button>
+                            <button type="button" id="hist-filter-scan" onclick="setImportHistoryFilter('scan')"
+                                class="px-3 py-1.5 rounded-xl bg-[#0b1120] hover:border-blue-500/40 border border-slate-700 text-slate-300 text-xs font-medium flex items-center gap-1.5 transition">
+                                <i data-lucide="scan" class="w-3.5 h-3.5 text-blue-400"></i>
+                                <span>Via Scan</span>
+                                <span id="history-count-scan" class="px-1.5 py-0.5 rounded-md bg-slate-800 text-[10px] font-mono text-slate-200">0</span>
+                            </button>
+                            <button type="button" id="hist-filter-direct" onclick="setImportHistoryFilter('direct')"
+                                class="px-3 py-1.5 rounded-xl bg-[#0b1120] hover:border-cyan-500/40 border border-slate-700 text-slate-300 text-xs font-medium flex items-center gap-1.5 transition">
+                                <i data-lucide="download-cloud" class="w-3.5 h-3.5 text-cyan-400"></i>
+                                <span>YouTube Music</span>
+                                <span id="history-count-direct" class="px-1.5 py-0.5 rounded-md bg-slate-800 text-[10px] font-mono text-slate-200">0</span>
+                            </button>
+                            <button type="button" id="hist-filter-error" onclick="setImportHistoryFilter('error')"
+                                class="hidden px-3 py-1.5 rounded-xl bg-[#0b1120] hover:border-rose-500/40 border border-rose-500/30 text-rose-300 text-xs font-medium flex items-center gap-1.5 transition">
+                                <i data-lucide="alert-triangle" class="w-3.5 h-3.5 text-rose-400"></i>
+                                <span>Échecs</span>
+                                <span id="history-count-error" class="px-1.5 py-0.5 rounded-md bg-rose-500/20 text-[10px] font-mono text-rose-200">0</span>
+                            </button>
+                        </div>
+
+                        <div class="relative w-full sm:w-72">
+                            <i data-lucide="search" class="w-4 h-4 text-slate-500 absolute left-3 top-2.5 sm:top-2"></i>
+                            <input type="text" id="history-search" oninput="onHistorySearchInput()"
+                                placeholder="Filtrer titre, artiste, chemin..."
+                                class="w-full pl-9 pr-8 py-2 sm:py-1.5 text-base sm:text-xs rounded-xl bg-[#0b1120] border border-slate-700 text-white focus:outline-none focus:border-blue-500">
+                            <button type="button" id="clear-history-search-btn" onclick="clearHistorySearch()" title="Effacer le filtre"
+                                class="hidden absolute right-2.5 top-2.5 sm:top-1.5 text-slate-400 hover:text-white p-0.5">
+                                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="import-history-list" class="space-y-2 max-h-[460px] overflow-y-auto pr-0.5">
+                        <p class="text-xs text-slate-400 py-4 text-center">Chargement de l'historique...</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== ONGLET 3 : OUTILS & DÉDUPLICATION ==================== -->
+            <section id="tab-tools" class="space-y-4 sm:space-y-6 hidden">
+                <div class="flex items-center gap-2.5">
+                    <i data-lucide="git-compare" class="w-5 h-5 sm:w-6 sm:h-6 text-blue-400 sm:text-white"></i>
+                    <h2 class="text-lg sm:text-2xl font-bold text-white">Outils</h2>
+                </div>
+
+                <!-- CADRE COOKIES YOUTUBE / YT MUSIC -->
+                <div class="card-panel rounded-2xl px-4 py-3.5 sm:px-5 sm:py-4 shadow-xl space-y-3">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="flex items-start sm:items-center gap-3 min-w-0">
+                            <div class="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/25 flex items-center justify-center text-amber-400 shrink-0">
+                                <i data-lucide="cookie" class="w-4 h-4"></i>
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="text-xs sm:text-sm font-semibold text-white">Cookies YouTube Music</span>
+                                    <span id="ytdlp-cookies-status-badge" class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-800 text-slate-400 border border-slate-700">
+                                        Vérification...
+                                    </span>
+                                    <button type="button" onclick="toggleCookiesHelp()" title="Afficher / masquer la procédure d'export"
+                                        class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/25 flex items-center gap-1 transition">
+                                        <i data-lucide="help-circle" class="w-3 h-3"></i>
+                                        <span>Procédure</span>
+                                    </button>
+                                </div>
+                                <p id="ytdlp-cookies-status-detail" class="text-[11px] text-slate-400 truncate mt-0.5">
+                                    Importe un export Netscape (renommé automatiquement en cookies.txt).
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                            <button type="button" id="btn-retry-ytdlp-cookies" onclick="retryYtdlpCookiesTest()" title="Tester l'ouverture de session YouTube Music"
+                                class="hidden px-3 py-2 sm:py-1.5 rounded-xl bg-blue-600/20 hover:bg-blue-600/35 text-blue-300 border border-blue-500/30 text-xs font-medium flex items-center gap-1.5 transition">
+                                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                                <span>Retester</span>
+                            </button>
+                            <label id="btn-upload-ytdlp-cookies"
+                                class="px-3.5 py-2 sm:py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:bg-slate-600 border border-slate-700 text-white text-xs font-medium flex items-center gap-1.5 cursor-pointer transition">
+                                <i data-lucide="upload" class="w-3.5 h-3.5 text-amber-400"></i>
+                                <span>Importer un fichier</span>
+                                <input type="file" id="ytdlp-cookies-file-input" accept=".txt,text/plain" onchange="uploadYtdlpCookiesFile()" class="hidden">
+                            </label>
+                            <button type="button" id="btn-delete-ytdlp-cookies" onclick="deleteYtdlpCookiesFile()" title="Supprimer cookies.txt"
+                                class="hidden p-2 sm:py-1.5 sm:px-2.5 rounded-xl bg-red-600/15 hover:bg-red-600/30 text-red-400 border border-red-500/30 text-xs transition flex items-center justify-center">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- AIDE REPLIABLE : PROCÉDURE D'EXPORT EN NAVIGATION PRIVÉE -->
+                    <div id="ytdlp-cookies-help" class="hidden pt-3 border-t border-slate-800/80 text-xs text-slate-300 space-y-2.5">
+                        <p class="text-[11px] text-slate-400">
+                            Pour éviter que YouTube ne révoque les cookies par rotation en arrière-plan, effectue l'export avec l'extension <strong class="text-slate-200">Get cookies.txt LOCALLY</strong> (autorisée en navigation privée) :
+                        </p>
+                        <ol class="space-y-2 text-[11px] sm:text-xs list-decimal list-inside text-slate-300">
+                            <li>
+                                Ouvre une <strong class="text-white">nouvelle fenêtre de navigation privée</strong> et connecte-toi à ton compte sur :
+                                <div class="mt-1.5 flex items-center gap-2 max-w-md">
+                                    <code class="flex-1 px-2.5 py-1.5 rounded-lg bg-[#0b1120] border border-slate-800 text-[11px] font-mono text-amber-300 truncate select-all">https://music.youtube.com</code>
+                                    <button type="button" onclick="copyHelperUrl('https://music.youtube.com', this)"
+                                        class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-[11px] font-medium flex items-center gap-1.5 shrink-0 transition">
+                                        <i data-lucide="copy" class="w-3.5 h-3.5 text-amber-400"></i>
+                                        <span>Copier</span>
+                                    </button>
+                                </div>
+                            </li>
+                            <li>
+                                Dans <strong class="text-white">ce même onglet privé</strong>, colle et ouvre cette page statique (fige la rotation des cookies) :
+                                <div class="mt-1.5 flex items-center gap-2 max-w-md">
+                                    <code class="flex-1 px-2.5 py-1.5 rounded-lg bg-[#0b1120] border border-slate-800 text-[11px] font-mono text-amber-300 truncate select-all">https://www.youtube.com/robots.txt</code>
+                                    <button type="button" onclick="copyHelperUrl('https://www.youtube.com/robots.txt', this)"
+                                        class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-[11px] font-medium flex items-center gap-1.5 shrink-0 transition">
+                                        <i data-lucide="copy" class="w-3.5 h-3.5 text-amber-400"></i>
+                                        <span>Copier</span>
+                                    </button>
+                                </div>
+                            </li>
+                            <li>Exporte les cookies au format <strong class="text-white">Netscape</strong> depuis cette page, <strong class="text-amber-300">ferme immédiatement la fenêtre privée</strong> sans revenir en arrière, puis importe le fichier ici.</li>
+                        </ol>
+                    </div>
+                </div>
+
+                <!-- CADRE CLEF API ACOUSTID -->
+                <div class="card-panel rounded-2xl px-4 py-3.5 sm:px-5 sm:py-4 shadow-xl flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                    <div class="flex items-start sm:items-center gap-3 min-w-0">
+                        <div class="w-9 h-9 rounded-xl bg-purple-500/10 border border-purple-500/25 flex items-center justify-center text-purple-400 shrink-0">
+                            <i data-lucide="fingerprint" class="w-4 h-4"></i>
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="text-xs sm:text-sm font-semibold text-white">Identification acoustique (AcoustID)</span>
+                                <span id="acoustid-status-badge" class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-800 text-slate-400 border border-slate-700">
+                                    Vérification...
+                                </span>
+                            </div>
+                            <p id="acoustid-status-detail" class="text-[11px] text-slate-400 truncate mt-0.5">
+                                Renseigne ta clé API gratuite (<a href="https://acoustid.org/new-application" target="_blank" rel="noopener noreferrer" class="text-purple-400 hover:underline">acoustid.org</a>) pour identifier les pistes sans tags.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div role="group" class="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+                        <div class="relative w-full sm:w-56">
+                            <input type="text" id="acoustid-api-key-input" placeholder="Clé API AcoustID..."
+                                autocomplete="off" data-bwignore="true" data-1p-ignore data-lpignore="true" spellcheck="false"
+                                class="masked-secret w-full pl-3 pr-8 py-2 sm:py-1.5 text-base sm:text-xs rounded-xl bg-[#0b1120] border border-slate-700 text-white font-mono focus:outline-none focus:border-purple-500">
+                            <button type="button" onclick="toggleAcoustIdKeyVisibility()" title="Afficher / masquer la clé"
+                                class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white p-0.5">
+                                <i id="acoustid-eye-icon" data-lucide="eye" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+
+                        <label class="flex items-center gap-2 px-3 py-2 sm:py-1.5 rounded-xl bg-[#0b1120] border border-slate-700 text-xs text-slate-200 cursor-pointer select-none shrink-0">
+                            <input type="checkbox" id="acoustid-enabled-toggle" onchange="toggleAcoustIdEnabled(this.checked)" class="w-4 h-4 accent-purple-500">
+                            <span>Activé</span>
+                        </label>
+
+                        <button type="button" id="btn-test-acoustid" onclick="testAcoustIdSettings()" title="Tester la clé auprès d'api.acoustid.org"
+                            class="px-3 py-2 sm:py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-purple-300 border border-slate-700 text-xs font-medium flex items-center gap-1.5 shrink-0 transition">
+                            <i data-lucide="check-circle" class="w-3.5 h-3.5"></i>
+                            <span>Tester</span>
+                        </button>
+
+                        <button type="button" id="btn-save-acoustid" onclick="saveAcoustIdSettings()"
+                            class="px-3.5 py-2 sm:py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 active:bg-purple-700 text-white text-xs font-medium flex items-center gap-1.5 shrink-0 transition">
+                            <i data-lucide="save" class="w-3.5 h-3.5"></i>
+                            <span>Enregistrer</span>
+                        </button>
+
+                        <button type="button" id="btn-delete-acoustid" onclick="clearAcoustIdSettings()" title="Supprimer la clé AcoustID"
+                            class="hidden p-2 sm:py-1.5 sm:px-2.5 rounded-xl bg-red-600/15 hover:bg-red-600/30 text-red-400 border border-red-500/30 text-xs transition flex items-center justify-center">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- CADRE SERVEUR JELLYFIN -->
+                <div class="card-panel rounded-2xl px-4 py-3.5 sm:px-5 sm:py-4 shadow-xl space-y-3">
+                    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                        <div class="flex items-start sm:items-center gap-3 min-w-0">
+                            <div class="w-9 h-9 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400 shrink-0">
+                                <i data-lucide="server" class="w-4 h-4"></i>
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="text-xs sm:text-sm font-semibold text-white">Serveur Jellyfin</span>
+                                    <span id="jellyfin-status-badge" class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-800 text-slate-400 border border-slate-700">
+                                        Vérification...
+                                    </span>
+                                </div>
+                                <p id="jellyfin-status-detail" class="text-[11px] text-slate-400 truncate mt-0.5">
+                                    Rafraîchit automatiquement la médiathèque musicale Jellyfin après chaque scan ou import.
+                                </p>
+                            </div>
+                        </div>
+
+                        <div role="group" class="flex flex-wrap items-center gap-2 shrink-0">
+                            <input type="text" id="jellyfin-url-input" placeholder="http://jellyfin:8096"
+                                autocomplete="off" data-bwignore="true" data-1p-ignore data-lpignore="true" spellcheck="false"
+                                class="w-full sm:w-56 px-3 py-2 sm:py-1.5 text-base sm:text-xs rounded-xl bg-[#0b1120] border border-slate-700 text-white font-mono focus:outline-none focus:border-blue-500">
+
+                            <div class="relative w-full sm:w-56">
+                                <input type="text" id="jellyfin-api-key-input" placeholder="Clé API Jellyfin..."
+                                    autocomplete="off" data-bwignore="true" data-1p-ignore data-lpignore="true" spellcheck="false"
+                                    class="masked-secret w-full pl-3 pr-8 py-2 sm:py-1.5 text-base sm:text-xs rounded-xl bg-[#0b1120] border border-slate-700 text-white font-mono focus:outline-none focus:border-blue-500">
+                                <button type="button" onclick="toggleJellyfinKeyVisibility()" title="Afficher / masquer la clé"
+                                    class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white p-0.5">
+                                    <i id="jellyfin-eye-icon" data-lucide="eye" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
+
+                            <label class="flex items-center gap-2 px-3 py-2 sm:py-1.5 rounded-xl bg-[#0b1120] border border-slate-700 text-xs text-slate-200 cursor-pointer select-none shrink-0">
+                                <input type="checkbox" id="jellyfin-enabled-toggle" onchange="toggleJellyfinEnabled(this.checked)" class="w-4 h-4 accent-blue-600">
+                                <span>Activé</span>
+                            </label>
+
+                            <button type="button" id="btn-test-jellyfin" onclick="testJellyfinSettings()" title="Tester la connexion au serveur Jellyfin"
+                                class="px-3 py-2 sm:py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-blue-300 border border-slate-700 text-xs font-medium flex items-center gap-1.5 shrink-0 transition">
+                                <i data-lucide="check-circle" class="w-3.5 h-3.5"></i>
+                                <span>Tester</span>
+                            </button>
+
+                            <button type="button" id="btn-refresh-jellyfin" onclick="manualRefreshJellyfin()" title="Déclencher immédiatement un rafraîchissement de la médiathèque Jellyfin"
+                                class="hidden px-3 py-2 sm:py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 text-xs font-medium flex items-center gap-1.5 shrink-0 transition">
+                                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                                <span>Actualiser</span>
+                            </button>
+
+                            <button type="button" id="btn-save-jellyfin" onclick="saveJellyfinSettings()"
+                                class="px-3.5 py-2 sm:py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white text-xs font-medium flex items-center gap-1.5 shrink-0 transition">
+                                <i data-lucide="save" class="w-3.5 h-3.5"></i>
+                                <span>Enregistrer</span>
+                            </button>
+
+                            <button type="button" id="btn-delete-jellyfin" onclick="clearJellyfinSettings()" title="Supprimer la configuration Jellyfin"
+                                class="hidden p-2 sm:py-1.5 sm:px-2.5 rounded-xl bg-red-600/15 hover:bg-red-600/30 text-red-400 border border-red-500/30 text-xs transition flex items-center justify-center">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="jellyfin-library-check-box" class="hidden pt-3 border-t border-slate-800/80 space-y-2.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-2 text-xs font-medium text-slate-200">
+                                <i data-lucide="shield-check" class="w-3.5 h-3.5 text-blue-400 shrink-0"></i>
+                                <span id="jellyfin-library-check-summary">Réglages de la bibliothèque musicale Jellyfin</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <button type="button" id="btn-check-jellyfin-library" onclick="checkJellyfinLibraryConflicts()"
+                                    class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-medium text-slate-200 inline-flex items-center gap-1.5 transition">
+                                    <i data-lucide="search-check" class="w-3.5 h-3.5 text-blue-400"></i>
+                                    <span>Vérifier</span>
+                                </button>
+                                <button type="button" id="btn-resolve-jellyfin-library" onclick="resolveJellyfinLibraryConflicts()"
+                                    class="hidden px-3 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500 text-amber-200 hover:text-slate-950 border border-amber-500/40 text-[11px] font-semibold inline-flex items-center gap-1.5 transition">
+                                    <i data-lucide="wand-2" class="w-3.5 h-3.5"></i>
+                                    <span>Résoudre</span>
+                                </button>
+                            </div>
+                        </div>
+                        <div id="jellyfin-library-conflicts-list" class="space-y-1.5 text-xs"></div>
+                    </div>
+                </div>
+
+                <!-- GRILLE ENRICHISSEMENT DE PRÉCISION (AUTO-TAG DOUBLE VERROU & AUTO-LRC) -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
+                    <!-- AUTO-TAG PAR EMPREINTE + TEXTE -->
+                    <div class="card-panel rounded-2xl p-4 sm:p-5 shadow-xl space-y-3.5">
+                        <div class="flex items-start gap-3">
+                            <div class="w-9 h-9 rounded-xl bg-purple-500/10 border border-purple-500/25 flex items-center justify-center text-purple-400 shrink-0">
+                                <i data-lucide="fingerprint" class="w-4 h-4"></i>
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <h3 class="text-xs sm:text-sm font-semibold text-white">Tag auto par empreinte + validation texte</h3>
+                                <p class="text-[11px] text-slate-400 mt-0.5">Applique tags & UUID MusicBrainz <strong class="text-slate-200">uniquement</strong> si l'empreinte AcoustID, le texte existant et la durée (±5s) concordent.</p>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-3 gap-2.5">
+                            <div>
+                                <label class="block text-[11px] text-slate-400 mb-1">Empreinte min (%)</label>
+                                <input type="number" id="auto-tag-fp-min" value="92" min="75" max="99"
+                                    class="w-full px-2.5 py-1.5 text-xs font-mono rounded-xl bg-[#0b1120] border border-slate-700 text-white focus:outline-none focus:border-purple-500">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] text-slate-400 mb-1">Texte min (%)</label>
+                                <input type="number" id="auto-tag-text-min" value="88" min="70" max="99"
+                                    class="w-full px-2.5 py-1.5 text-xs font-mono rounded-xl bg-[#0b1120] border border-slate-700 text-white focus:outline-none focus:border-purple-500">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] text-slate-400 mb-1" title="0 = toutes les pistes éligibles">Lot max (0 = Tout)</label>
+                                <input type="number" id="auto-tag-limit" value="500" min="0" max="50000"
+                                    class="w-full px-2.5 py-1.5 text-xs font-mono rounded-xl bg-[#0b1120] border border-slate-700 text-white focus:outline-none focus:border-purple-500">
+                            </div>
+                        </div>
+
+                        <label class="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-[#0b1120] border border-slate-800 text-xs text-slate-300 cursor-pointer select-none">
+                            <input type="checkbox" id="auto-tag-only-missing" checked class="w-4 h-4 rounded accent-purple-500 shrink-0">
+                            <span>Compléter uniquement les champs vides (ne jamais écraser mes tags)</span>
+                        </label>
+
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" id="btn-auto-tag-dry" onclick="runPrecisionAutoTag(true)"
+                                class="flex-1 py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-purple-300 text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+                                <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+                                <span>Simuler (Aperçu)</span>
+                            </button>
+                            <button type="button" id="btn-auto-tag-apply" onclick="runPrecisionAutoTag(false)"
+                                class="flex-1 py-2 px-3 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+                                <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
+                                <span>Appliquer</span>
+                            </button>
+                        </div>
+
+                        <div id="auto-tag-status-box" class="hidden space-y-2 pt-2 border-t border-slate-800/80 text-xs"></div>
+                    </div>
+
+                    <!-- AUTO-LRC DE PRÉCISION -->
+                    <div class="card-panel rounded-2xl p-4 sm:p-5 shadow-xl space-y-3.5">
+                        <div class="flex items-start gap-3">
+                            <div class="w-9 h-9 rounded-xl bg-cyan-500/10 border border-cyan-500/25 flex items-center justify-center text-cyan-400 shrink-0">
+                                <i data-lucide="file-clock" class="w-4 h-4"></i>
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <h3 class="text-xs sm:text-sm font-semibold text-white">Paroles .lrc automatiques de précision</h3>
+                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">Pistes sans paroles uniquement</span>
+                                </div>
+                                <p class="text-[11px] text-slate-400 mt-0.5">Cible <strong class="text-slate-200">uniquement les pistes dépourvues de paroles</strong> (ni fichier <code class="font-mono text-slate-300">.lrc</code>, ni tag embarqué — zéro écrasement) avec validation Artiste + Titre + Durée (±3s).</p>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <div>
+                                <label class="block text-[11px] text-slate-400 mb-1">Précision min (%)</label>
+                                <input type="number" id="auto-lrc-min-score" value="92" min="80" max="99"
+                                    class="w-full px-2.5 py-1.5 text-xs font-mono rounded-xl bg-[#0b1120] border border-slate-700 text-white focus:outline-none focus:border-cyan-500">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] text-slate-400 mb-1" title="0 = toutes les pistes sans paroles">Lot max (0 = Tout)</label>
+                                <input type="number" id="auto-lrc-limit" value="500" min="0" max="50000"
+                                    class="w-full px-2.5 py-1.5 text-xs font-mono rounded-xl bg-[#0b1120] border border-slate-700 text-white focus:outline-none focus:border-cyan-500">
+                            </div>
+                        </div>
+
+                        <label class="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-[#0b1120] border border-slate-800 text-xs text-slate-300 cursor-pointer select-none">
+                            <input type="checkbox" id="auto-lrc-synced-only" checked class="w-4 h-4 rounded accent-cyan-500 shrink-0">
+                            <span>Exiger des paroles synchronisées horodatées (.lrc) uniquement</span>
+                        </label>
+
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" id="btn-auto-lrc-dry" onclick="runPrecisionAutoLrc(true)"
+                                class="flex-1 py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-cyan-300 text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+                                <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+                                <span>Simuler (Aperçu)</span>
+                            </button>
+                            <button type="button" id="btn-auto-lrc-apply" onclick="runPrecisionAutoLrc(false)"
+                                class="flex-1 py-2 px-3 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+                                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                                <span>Récupérer .lrc</span>
+                            </button>
+                        </div>
+
+                        <div id="auto-lrc-status-box" class="hidden space-y-2 pt-2 border-t border-slate-800/80 text-xs"></div>
+                    </div>
+                </div>
+
+                <!-- CADRE RENOMMAGE DE CHAMPS -->
+                <div class="card-panel rounded-2xl p-4 sm:p-6 shadow-xl space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/25 flex items-center justify-center text-amber-400 shrink-0">
+                                <i data-lucide="replace" class="w-4 h-4"></i>
+                            </div>
+                            <div>
+                                <h3 class="text-xs sm:text-sm font-semibold text-white">Renommage de champs</h3>
+                                <p class="text-[11px] text-slate-400">Remplace une valeur existante par une valeur cible sur l'ensemble des pistes correspondantes.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div role="group" onkeydown="if(event.key==='Enter' && event.target.tagName==='INPUT'){ event.preventDefault(); applyFieldRename(); }" class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+                        <div class="md:col-span-3">
+                            <label for="rename-field-type" class="block text-xs text-slate-400 mb-1">Champ</label>
+                            <select id="rename-field-type" onchange="onRenameFieldTypeChange()"
+                                class="w-full px-3 py-2.5 sm:py-2 text-base sm:text-sm rounded-xl bg-[#0b1120] border border-slate-700 text-white focus:outline-none focus:border-amber-500">
+                                <option value="genre">Genre</option>
+                                <option value="artist">Artiste</option>
+                                <option value="album_artist">Artiste de l'album</option>
+                                <option value="album">Album</option>
+                                <option value="title">Titre</option>
+                                <option value="year">Année</option>
+                            </select>
+                        </div>
+
+                        <div class="md:col-span-4 space-y-1.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <label for="rename-field-source" class="block text-xs text-slate-400">Valeur source</label>
+                                <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-300 cursor-pointer select-none">
+                                    <input type="checkbox" id="rename-field-case-sensitive" class="w-3.5 h-3.5 rounded accent-amber-500">
+                                    <span>Respecter la casse</span>
+                                </label>
+                            </div>
+                            <input type="text" id="rename-field-source" placeholder="Ex: chanson française"
+                                class="w-full px-3 py-2.5 sm:py-2 text-base sm:text-sm rounded-xl bg-[#0b1120] border border-slate-700 text-white focus:outline-none focus:border-amber-500">
+                        </div>
+
+                        <div class="md:col-span-3">
+                            <label for="rename-field-target" class="block text-xs text-slate-400 mb-1">Valeur cible</label>
+                            <input type="text" id="rename-field-target" placeholder="Ex: french pop"
+                                class="w-full px-3 py-2.5 sm:py-2 text-base sm:text-sm rounded-xl bg-[#0b1120] border border-slate-700 text-white focus:outline-none focus:border-amber-500">
+                        </div>
+
+                        <div class="md:col-span-2">
+                            <button type="button" id="btn-apply-field-rename" onclick="applyFieldRename()"
+                                class="w-full py-2.5 px-4 bg-amber-600 hover:bg-amber-500 active:bg-amber-700 text-white text-xs sm:text-sm font-semibold rounded-xl flex items-center justify-center gap-1.5 transition">
+                                <i data-lucide="check" class="w-4 h-4"></i>
+                                <span>Renommer</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card-panel rounded-2xl p-4 sm:p-6 shadow-xl space-y-5 sm:space-y-6">
+                    <div class="flex flex-col sm:flex-row sm:items-end gap-3 sm:gap-4">
+                        <div class="flex-1 sm:flex-initial">
+                            <label class="block text-xs text-slate-400 mb-1">Cible de la déduplication</label>
+                            <select id="dedup-mode" onchange="onDedupModeChange()" class="w-full sm:w-auto px-3.5 py-2.5 sm:py-2 text-base sm:text-sm rounded-xl bg-[#0b1120] border border-slate-700 text-white">
+                                <option value="tracks">Pistes (Artiste + Titre)</option>
+                                <option value="albums">Albums</option>
+                                <option value="artists">Artistes</option>
+                            </select>
+                        </div>
+                        <div class="w-full sm:w-28">
+                            <label class="block text-xs text-slate-400 mb-1">Similarité (%)</label>
+                            <input type="number" id="dedup-threshold" value="90" min="60" max="100"
+                                class="w-full px-3.5 py-2.5 sm:py-2 text-base sm:text-sm rounded-xl bg-[#0b1120] border border-slate-700 text-white">
+                        </div>
+                        <button id="btn-run-dedup" onclick="runDeduplication()" class="w-full sm:w-auto py-3 sm:py-2 px-5 bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white text-sm font-medium rounded-xl flex items-center justify-center gap-2">
+                            <i data-lucide="search-check" class="w-4 h-4"></i> Rechercher les doublons
+                        </button>
+                        <label class="flex items-center gap-2.5 px-3.5 py-2.5 sm:py-2 rounded-xl bg-[#0b1120] border border-slate-700 hover:border-slate-600 text-xs sm:text-sm text-slate-300 cursor-pointer select-none">
+                            <input type="checkbox" id="dedup-show-ignored" onchange="onToggleDedupShowIgnored()" class="w-4 h-4 rounded accent-blue-600 shrink-0">
+                            <span>Ignorés (<span id="dedup-ignored-count" class="font-mono text-slate-200">0</span>)</span>
+                        </label>
+                    </div>
+
+                    <div id="duplicates-results" class="space-y-3">
+                        <p class="text-xs text-slate-400">Lance une recherche pour détecter les doublons par similarité ou empreinte audio.</p>
+                    </div>
+                </div>
+
+                
+            </section>
+
+        </main>
+    </div>
+
+    <!-- MODALE ÉDITION COMPLÈTE + LECTEUR + PROVIDERS (BOTTOM-SHEET SUR MOBILE) -->
+    <div id="tag-modal" class="fixed inset-0 z-50 bg-black/85 hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="card-panel rounded-t-2xl sm:rounded-2xl w-full max-w-4xl max-h-[92dvh] flex flex-col shadow-2xl overflow-hidden">
+
+            <!-- Header fixe de la modale -->
+            <div class="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-800 flex items-center justify-between gap-2 shrink-0 bg-[#111827]">
+                <div class="flex flex-wrap items-center gap-2 min-w-0">
+                    <h3 class="text-base sm:text-lg font-bold text-white flex items-center gap-2 min-w-0">
+                        <i data-lucide="tag" class="w-5 h-5 text-blue-400 shrink-0"></i>
+                        <span id="modal-header-title" class="truncate">Édition</span>
+                    </h3>
+                    <button type="button" id="modal-header-filter-badge" onclick="expandAlbumModalToFullTracks()"
+                        title="Cliquer pour charger toutes les pistes de cet album dans la modale"
+                        class="hidden px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/15 hover:bg-amber-500/30 text-amber-300 border border-amber-500/35 inline-flex items-center gap-1.5 transition shrink-0">
+                        <i data-lucide="filter" class="w-3 h-3 shrink-0"></i>
+                        <span id="modal-header-filter-text">Vue filtrée</span>
+                    </button>
+                </div>
+                <button onclick="closeTagModal()" class="p-1.5 rounded-lg bg-slate-800 sm:bg-transparent text-slate-300 hover:text-white shrink-0">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Contenu scrollable -->
+            <div class="p-4 sm:p-6 overflow-y-auto overflow-x-hidden space-y-4 sm:space-y-5 flex-1">
+                <!-- Chemin + Lecteur Audio -->
+                <div class="space-y-2 min-w-0">
+                    <div class="flex items-center gap-2 px-3 py-2 rounded-xl bg-[#0b1120] border border-slate-800 text-[11px] sm:text-xs text-slate-300 font-mono min-w-0 overflow-hidden">
+                        <i data-lucide="folder-open" class="w-4 h-4 text-blue-400 shrink-0"></i>
+                        <span id="modal-filepath" class="truncate select-all min-w-0" title=""></span>
+                    </div>
+                    <div id="modal-audio-row" class="flex flex-col sm:flex-row sm:items-center gap-2 px-3 py-2 rounded-xl bg-[#0b1120] border border-slate-800 min-w-0 overflow-hidden">
+                        <div class="flex items-center gap-2 flex-1 min-w-0">
+                            <span id="modal-orig-audio-badge" class="hidden px-2 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wide bg-slate-800 text-slate-300 border border-slate-700 shrink-0">Actuel</span>
+                            <i data-lucide="volume-2" class="w-4 h-4 text-blue-400 shrink-0"></i>
+                            <audio id="modal-audio-player" controls preload="metadata" class="w-full h-9 sm:h-8 min-w-0"></audio>
+                        </div>
+                        <span id="modal-audio-meta" class="text-[11px] text-slate-400 font-mono text-right sm:whitespace-nowrap shrink-0"></span>
+                    </div>
+                    <!-- Second lecteur comparatif (affiché lorsqu'un nouvel audio est téléchargé en attente d'enregistrement) -->
+                    <div id="modal-staged-audio-row" class="hidden flex flex-col sm:flex-row sm:items-center gap-2 px-3 py-2 rounded-xl bg-emerald-950/20 border border-emerald-500/40 min-w-0 overflow-hidden">
+                        <div class="flex items-center gap-2 flex-1 min-w-0">
+                            <span class="px-2 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wide bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 shrink-0" title="Écrasera l'original uniquement si tu cliques sur Enregistrer">Nouveau</span>
+                            <audio id="modal-staged-audio-player" controls preload="metadata" class="w-full h-9 sm:h-8 min-w-0"></audio>
+                        </div>
+                        <div class="flex items-center justify-end gap-2 shrink-0">
+                            <span id="modal-staged-audio-meta" class="text-[11px] text-emerald-300 font-mono whitespace-nowrap"></span>
+                            <button type="button" onclick="clearStagedAudio(true)" title="Annuler ce remplacement audio et supprimer le fichier temporaire"
+                                class="p-1.5 rounded-lg bg-red-500/15 hover:bg-red-500/30 text-red-400 border border-red-500/30 transition flex items-center justify-center">
+                                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 items-start">
+                    <!-- Colonne Pochette (pleine largeur + icônes alignées sur une ligne dessous) -->
+                    <div class="flex flex-col items-center gap-3 min-w-0">
+                        <div id="modal-cover-preview"
+                            class="relative w-full aspect-square rounded-xl bg-[#0b1120] border border-slate-800 flex flex-col items-center justify-center overflow-hidden text-slate-500 shrink-0 transition select-none">
+                            <i data-lucide="image-off" class="w-10 h-10 mb-1"></i>
+                            <span class="text-xs text-center px-1">Sans pochette</span>
+                        </div>
+                        <div class="w-full space-y-1.5 min-w-0">
+                            <div id="modal-cover-actions-grid" class="flex items-center gap-1.5">
+                                <label title="Importer une pochette"
+                                    class="flex-1 py-2.5 sm:py-2 px-2 bg-slate-800 hover:bg-slate-700 active:bg-slate-600 text-white rounded-xl flex items-center justify-center cursor-pointer transition">
+                                    <i data-lucide="upload" class="w-4 h-4 shrink-0"></i>
+                                    <input type="file" id="modal-cover-file" accept="image/*" onchange="uploadCoverFile()" class="hidden">
+                                </label>
+                                <button type="button" id="btn-crop-cover" onclick="transformModalCover('crop')" disabled
+                                    title="Rogner en carré (conserve le centre)"
+                                    class="hidden flex-1 py-2.5 sm:py-2 px-2 bg-amber-500/15 hover:bg-amber-500/30 active:bg-amber-500/40 text-amber-300 border border-amber-500/30 disabled:opacity-35 disabled:pointer-events-none rounded-xl flex items-center justify-center transition">
+                                    <i data-lucide="crop" class="w-4 h-4 shrink-0"></i>
+                                </button>
+                                <button type="button" id="btn-stretch-cover" onclick="transformModalCover('stretch')" disabled
+                                    title="Étirer en carré (dimension la plus petite vers la plus grande)"
+                                    class="hidden flex-1 py-2.5 sm:py-2 px-2 bg-purple-500/15 hover:bg-purple-500/30 active:bg-purple-500/40 text-purple-300 border border-purple-500/30 disabled:opacity-35 disabled:pointer-events-none rounded-xl flex items-center justify-center transition">
+                                    <i data-lucide="scaling" class="w-4 h-4 shrink-0"></i>
+                                </button>
+                                <button type="button" id="btn-search-track-cover" onclick="searchTrackCoverProviders()"
+                                    title="Rechercher une pochette en ligne"
+                                    class="flex-1 py-2.5 sm:py-2 px-2 bg-blue-600/20 hover:bg-blue-600/30 active:bg-blue-600/40 text-blue-300 border border-blue-500/30 rounded-xl flex items-center justify-center transition">
+                                    <i data-lucide="search" class="w-4 h-4 shrink-0"></i>
+                                </button>
+                                <button type="button" id="btn-remove-cover" onclick="removeModalCover()"
+                                    title="Supprimer la pochette"
+                                    class="hidden flex-1 py-2.5 sm:py-2 px-2 bg-red-600/15 hover:bg-red-600/30 active:bg-red-600/40 text-red-400 border border-red-500/30 rounded-xl flex items-center justify-center transition">
+                                    <i data-lucide="trash-2" class="w-4 h-4 shrink-0"></i>
+                                </button>
+                            </div>
+                            <p class="text-[11px] text-slate-500 text-center">Glisser-déposer ou JPG/PNG</p>
+                        </div>
+                    </div>
+
+                    <!-- Colonne Formulaire Tous Champs -->
+                    <div class="md:col-span-2 min-w-0 space-y-3">
+                        <input type="hidden" id="modal-track-id">
+                        <input type="hidden" id="modal-cover-url">
+                        <input type="hidden" id="modal-inherit-cover-track-id">
+                        <input type="hidden" id="modal-remove-cover" value="0">
+                        <input type="hidden" id="modal-mb-track-id">
+                        <input type="hidden" id="modal-mb-album-id">
+                        <input type="hidden" id="modal-mb-release-group-id">
+                        <input type="hidden" id="modal-mb-artist-id">
+                        <input type="hidden" id="modal-mb-album-artist-id">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs text-slate-400 mb-1">Titre</label>
+                                <input type="text" id="modal-title" class="w-full px-3 py-2.5 sm:py-2 text-base sm:text-sm rounded-xl bg-[#0b1120] border border-slate-700 text-white focus:border-blue-500 focus:outline-none disabled:opacity-45 disabled:cursor-not-allowed disabled:bg-slate-900/70 disabled:text-slate-400">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-slate-400 mb-1">Artiste</label>
+                                <div class="relative">
+                                    <input type="text" id="modal-artist" class="w-full px-3 py-2.5 sm:py-2 text-base sm:text-sm rounded-xl bg-[#0b1120] border border-slate-700 text-white focus:border-blue-500 focus:outline-none disabled:opacity-45 disabled:cursor-not-allowed disabled:bg-slate-900/70 disabled:text-slate-400">
+                                    <button type="button" id="modal-artist-multi-pill" onclick="clearMultiArtistPill('artist')"
+                                        title="Plusieurs artistes distincts : cliquer pour unifier ou laisser tel quel"
+                                        class="hidden absolute left-2.5 top-1/2 -translate-y-1/2 px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-500/20 text-amber-300 border border-amber-500/40 hover:bg-amber-500/30 flex items-center gap-1 transition">
+                                        <span>Plusieurs</span>
+                                        <span class="text-amber-400/80 text-[10px]">✕</span>
+                                    </button>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs text-slate-400 mb-1">Artiste de l'album</label>
+                                <div class="relative">
+                                    <input type="text" id="modal-album-artist" class="w-full px-3 py-2.5 sm:py-2 text-base sm:text-sm rounded-xl bg-[#0b1120] border border-slate-700 text-white focus:border-blue-500 focus:outline-none disabled:opacity-45 disabled:cursor-not-allowed disabled:bg-slate-900/70 disabled:text-slate-400">
+                                    <button type="button" id="modal-album-artist-multi-pill" onclick="clearMultiArtistPill('album_artist')"
+                                        title="Plusieurs artistes d'album distincts : cliquer pour unifier ou laisser tel quel"
+                                        class="hidden absolute left-2.5 top-1/2 -translate-y-1/2 px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-500/20 text-amber-300 border border-amber-500/40 hover:bg-amber-500/30 flex items-center gap-1 transition">
+                                        <span>Plusieurs</span>
+                                        <span class="text-amber-400/80 text-[10px]">✕</span>
+                                    </button>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs text-slate-400 mb-1">Album</label>
+                                <input type="text" id="modal-album" class="w-full px-3 py-2.5 sm:py-2 text-base sm:text-sm rounded-xl bg-[#0b1120] border border-slate-700 text-white focus:border-blue-500 focus:outline-none disabled:opacity-45 disabled:cursor-not-allowed disabled:bg-slate-900/70 disabled:text-slate-400">
+                            </div>
+                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:col-span-2">
+                                <div class="min-w-0">
+                                    <label class="block text-xs text-slate-400 mb-1">Piste</label>
+                                    <div class="relative">
+                                        <input type="text" id="modal-track-num" class="w-full pl-2.5 pr-8 py-2.5 sm:py-2 text-base sm:text-sm rounded-xl bg-[#0b1120] border border-slate-700 text-white focus:border-blue-500 focus:outline-none disabled:opacity-45 disabled:cursor-not-allowed disabled:bg-slate-900/70 disabled:text-slate-400">
+                                        <button type="button" id="btn-search-track-num" onclick="searchTrackNumberProviders()" title="Rechercher le numéro de piste dans les albums correspondants"
+                                            class="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-emerald-400 hover:text-white hover:bg-emerald-500/20 transition flex items-center justify-center">
+                                            <i data-lucide="list-ordered" class="w-3.5 h-3.5"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="min-w-0">
+                                    <label class="block text-xs text-slate-400 mb-1">Année</label>
+                                    <div class="relative">
+                                        <input type="text" id="modal-year" maxlength="4" class="w-full pl-2.5 pr-8 py-2.5 sm:py-2 text-base sm:text-sm rounded-xl bg-[#0b1120] border border-slate-700 text-white focus:border-blue-500 focus:outline-none disabled:opacity-45 disabled:cursor-not-allowed disabled:bg-slate-900/70 disabled:text-slate-400">
+                                        <button type="button" id="btn-search-year" onclick="searchYearProviders()" title="Rechercher l'année de sortie (du plus ancien au plus récent)"
+                                            class="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-sky-400 hover:text-white hover:bg-sky-500/20 transition flex items-center justify-center">
+                                            <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="min-w-0">
+                                    <label class="block text-xs text-slate-400 mb-1">BPM</label>
+                                    <div class="relative">
+                                        <input type="text" inputmode="numeric" pattern="[0-9]*" id="modal-bpm" maxlength="3" placeholder="Auto"
+                                            title="Tempo BPM (pour Smart Mix Jellyfin) — modifiable manuellement"
+                                            class="w-full pl-2.5 pr-8 py-2.5 sm:py-2 text-base sm:text-sm font-mono rounded-xl bg-[#0b1120] border border-slate-700 text-white focus:border-blue-500 focus:outline-none disabled:opacity-45 disabled:cursor-not-allowed disabled:bg-slate-900/70 disabled:text-slate-400">
+                                        <button type="button" id="btn-compute-bpm" onclick="computeModalTrackBpm()" title="Calculer / recalculer le BPM depuis l'audio"
+                                            class="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-amber-400 hover:text-white hover:bg-amber-500/20 transition flex items-center justify-center">
+                                            <i data-lucide="activity" class="w-3.5 h-3.5"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="min-w-0">
+                                    <label class="block text-xs text-slate-400 mb-1" title="Sépare plusieurs genres avec / (ex: Pop / Electro)">Genres (/)</label>
+                                    <div class="relative">
+                                        <input type="text" id="modal-genre" placeholder="Pop / Rock"
+                                            class="w-full pl-2.5 pr-8 py-2.5 sm:py-2 text-base sm:text-sm rounded-xl bg-[#0b1120] border border-slate-700 text-white focus:border-blue-500 focus:outline-none disabled:opacity-45 disabled:cursor-not-allowed disabled:bg-slate-900/70 disabled:text-slate-400">
+                                        <button type="button" id="btn-search-genre" onclick="searchGenreProviders()" title="Rechercher le genre (piste → album → artiste)"
+                                            class="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-violet-400 hover:text-white hover:bg-violet-500/20 transition flex items-center justify-center">
+                                            <i data-lucide="tag" class="w-3.5 h-3.5"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="sm:col-span-2">
+                                <label for="modal-target-library" class="block text-xs text-slate-400 mb-1 flex items-center gap-1.5">
+                                    <i data-lucide="library" class="w-3.5 h-3.5 text-blue-400"></i>
+                                    <span>Bibliothèque cible (rangement)</span>
+                                </label>
+                                <select id="modal-target-library" class="w-full px-3 py-2.5 sm:py-2 text-base sm:text-sm rounded-xl bg-[#0b1120] border border-slate-700 text-white focus:border-blue-500 focus:outline-none">
+                                    <option value="">Bibliothèque principale</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Boutons recherche Providers, Empreinte & Téléchargement (Mode Piste) -->
+                        <div id="modal-search-actions" class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+                            <button id="btn-search-providers" onclick="searchProviders()" class="py-2.5 px-3 bg-slate-800 hover:bg-slate-700 text-blue-400 text-xs font-medium rounded-xl flex items-center justify-center gap-1.5">
+                                <i data-lucide="globe" class="w-4 h-4 shrink-0"></i> <span>Providers texte</span>
+                            </button>
+                            <button id="btn-search-fingerprint" onclick="searchByFingerprint()" class="py-2.5 px-3 bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 border border-purple-500/30 text-xs font-medium rounded-xl flex items-center justify-center gap-1.5">
+                                <i data-lucide="fingerprint" class="w-4 h-4 shrink-0"></i> <span>Empreinte audio</span>
+                            </button>
+                            <button id="btn-search-ytdlp" onclick="searchYtdlpSources()" class="py-2.5 px-3 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 text-xs font-medium rounded-xl flex items-center justify-center gap-1.5">
+                                <i data-lucide="download" class="w-4 h-4 shrink-0"></i> <span>Télécharger</span> <i id="ytdlp-cookies-star" data-lucide="cookie" class="w-3.5 h-3.5 shrink-0 hidden"></i>
+                            </button>
+                        </div>
+
+                        <!-- Boutons recherche Tracklist & Pochette / Infos Album (Mode Album) -->
+                        <div id="modal-album-search-actions" class="hidden pt-1 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <button type="button" id="btn-search-album-tracklist" onclick="searchAlbumTracklistProviders()" class="py-2.5 px-3 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 text-xs font-medium rounded-xl flex items-center justify-center gap-1.5">
+                                <i data-lucide="list-ordered" class="w-4 h-4 shrink-0"></i> <span>Tracklist</span>
+                            </button>
+                            <button type="button" id="btn-search-album-providers" onclick="searchAlbumProviders()" class="py-2.5 px-3 bg-slate-800 hover:bg-slate-700 text-blue-400 border border-blue-500/20 text-xs font-medium rounded-xl flex items-center justify-center gap-1.5">
+                                <i data-lucide="disc" class="w-4 h-4 shrink-0"></i> <span>Pochette & infos album</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- RÉSULTATS DES PROVIDERS / SOURCES AUDIO AVEC % DE CORRESPONDANCE -->
+                <div id="provider-results-box" class="space-y-2.5 border-t border-slate-800 pt-4 hidden">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h4 id="provider-results-title" class="text-xs font-semibold uppercase tracking-wider text-slate-400">Correspondances trouvées</h4>
+                        <div class="flex items-center gap-2 ml-auto">
+                            <span id="provider-results-hint" class="text-[11px] text-slate-500 hidden"></span>
+                            <button type="button" id="btn-refresh-provider-view" onclick="refreshActiveModalSearchView()"
+                                title="Relancer cette recherche avec les tags actuels du formulaire"
+                                class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white border border-slate-700 text-[11px] font-medium inline-flex items-center gap-1.5 transition shrink-0">
+                                <i data-lucide="refresh-cw" class="w-3 h-3 text-blue-400"></i>
+                                <span>Rafraîchir</span>
+                            </button>
+                        </div>
+                    </div>
+                    <div id="provider-results-list" class="space-y-2"></div>
+                </div>
+
+                <!-- SECTION PAROLES (.LRC & TAGS EMBARQUÉS) EN MODE PISTE -->
+                <div id="modal-lyrics-box" class="space-y-2.5 border-t border-slate-800 pt-4 hidden">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                                <i data-lucide="file-text" class="w-3.5 h-3.5 text-cyan-400"></i>
+                                <span>Paroles (.lrc & tags)</span>
+                            </h4>
+                            <span id="modal-lyrics-status-badge" class="px-2 py-0.5 rounded-full text-[10px] font-mono bg-slate-800 text-slate-400 border border-slate-700">Aucune</span>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <label title="Importer un fichier .lrc ou .txt"
+                                class="py-1 px-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] font-medium inline-flex items-center gap-1.5 cursor-pointer transition">
+                                <i data-lucide="upload" class="w-3 h-3 text-cyan-400"></i>
+                                <span>Importer .lrc</span>
+                                <input type="file" id="modal-lyrics-file" accept=".lrc,.txt,text/plain" onchange="uploadModalLyricsFile()" class="hidden">
+                            </label>
+                            <button type="button" id="btn-search-lyrics-providers" onclick="searchLyricsProviders()"
+                                class="py-1 px-2.5 rounded-lg bg-cyan-600/20 hover:bg-cyan-600 text-cyan-300 hover:text-white border border-cyan-500/30 text-[11px] font-medium inline-flex items-center gap-1.5 transition">
+                                <i data-lucide="search" class="w-3 h-3"></i>
+                                <span>Chercher paroles</span>
+                            </button>
+                            <button type="button" id="btn-clear-lyrics" onclick="clearModalLyrics()" title="Effacer les paroles (supprimera le .lrc et le tag à l'enregistrement)"
+                                class="hidden py-1 px-2 rounded-lg bg-red-600/15 hover:bg-red-600/30 text-red-400 border border-red-500/30 text-[11px] font-medium inline-flex items-center gap-1 transition">
+                                <i data-lucide="trash-2" class="w-3 h-3"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <textarea id="modal-lyrics-textarea" rows="8" oninput="onModalLyricsInput()"
+                        placeholder="Colle ici les paroles (texte brut ou format synchronisé [mm:ss.xx]), importe un fichier .lrc ou lance une recherche..."
+                        class="w-full p-3 text-xs font-mono leading-relaxed rounded-xl bg-[#0b1120] border border-slate-800 text-slate-200 focus:border-cyan-500 focus:outline-none resize-y"></textarea>
+                </div>
+
+                <!-- SÉLECTION D'ALBUM PROVIDER (MODE ÉDITION ALBUM) -->
+                <div id="album-tracklist-candidates-box" class="space-y-2 border-t border-slate-800 pt-3 hidden">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h4 id="album-tracklist-candidates-title" class="text-xs font-semibold uppercase tracking-wider text-slate-400">Albums trouvés</h4>
+                        <div class="flex items-center gap-2">
+                            <span id="album-tracklist-candidates-count" class="text-[11px] font-mono text-slate-400"></span>
+                            <button type="button" id="btn-toggle-tracklist-candidates" onclick="toggleTracklistCandidatesList()" class="hidden px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 text-[11px] font-medium transition">
+                                Changer d'album
+                            </button>
+                        </div>
+                    </div>
+                    <div id="album-tracklist-selected-banner" class="hidden"></div>
+                    <div id="album-tracklist-candidates-list" class="space-y-2"></div>
+                </div>
+
+                <!-- NOTE (/10) & DESCRIPTION ÉDITORIALE DE L'ALBUM (MODE ÉDITION ALBUM -> ALBUM.NFO) -->
+                <div id="modal-album-editorial-box" class="hidden space-y-2.5 border-t border-slate-800 pt-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="book-open" class="w-3.5 h-3.5 text-amber-400"></i>
+                            <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Note & Description de l'album (album.nfo)</h4>
+                            <span id="modal-mb-badge" class="hidden px-2 py-0.5 rounded-full text-[10px] font-mono bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">UUID MusicBrainz actif</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <div class="flex items-center gap-1.5">
+                                <label for="modal-album-rating" class="text-[11px] text-slate-400">Note /10</label>
+                                <input type="number" id="modal-album-rating" min="0" max="10" step="0.1" placeholder="—"
+                                    class="w-16 px-2 py-1 text-xs font-mono text-center rounded-lg bg-[#0b1120] border border-slate-700 text-amber-300 focus:border-amber-500 focus:outline-none">
+                            </div>
+                            <button type="button" id="btn-search-album-editorial" onclick="searchAlbumEditorial()"
+                                class="py-1 px-2.5 rounded-lg bg-amber-500/15 hover:bg-amber-500 text-amber-200 hover:text-slate-950 border border-amber-500/35 text-[11px] font-medium inline-flex items-center gap-1.5 transition">
+                                <i data-lucide="sparkles" class="w-3 h-3"></i>
+                                <span>Chercher description</span>
+                            </button>
+                        </div>
+                    </div>
+                    <div id="modal-album-editorial-candidates" class="hidden space-y-1.5"></div>
+                    <textarea id="modal-album-review" rows="3"
+                        placeholder="Critique ou présentation de l'album affichée dans Jellyfin (enregistrée dans album.nfo uniquement si tu cliques sur Enregistrer)..."
+                        class="w-full p-2.5 text-xs leading-relaxed rounded-xl bg-[#0b1120] border border-slate-800 text-slate-200 focus:border-amber-500 focus:outline-none resize-y"></textarea>
+                </div>
+
+                <!-- LISTE UNIFIÉE DES PISTES DE L'ALBUM (DB + API, SANS SCROLL IMBRIQUÉ) -->
+                <div id="modal-album-tracks-box" class="hidden rounded-xl bg-[#0b1120] border border-slate-800 overflow-hidden">
+                    <div class="px-3 py-2 border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+                        <span class="font-semibold text-slate-200 flex items-center gap-1.5">
+                            <i data-lucide="list-music" class="w-3.5 h-3.5 text-blue-400"></i>
+                            <span id="modal-album-tracks-header">Pistes de l'album</span>
+                        </span>
+                        <div class="flex flex-wrap items-center gap-2 ml-auto">
+                            <button type="button" id="btn-download-all-missing-tracks" onclick="downloadAllMissingAlbumTracks()"
+                                class="hidden px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500 text-emerald-300 hover:text-slate-950 border border-emerald-500/40 text-[11px] font-sans font-semibold inline-flex items-center gap-1.5 transition">
+                                <i data-lucide="download" class="w-3 h-3"></i>
+                                <span id="btn-download-all-missing-tracks-label">Tout télécharger</span>
+                            </button>
+                            <button type="button" id="btn-upgrade-album-tracks" onclick="upgradeAllLowBitrateAlbumTracks()"
+                                class="hidden px-2.5 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500 text-cyan-300 hover:text-slate-950 border border-cyan-500/40 text-[11px] font-sans font-semibold inline-flex items-center gap-1.5 transition">
+                                <i data-lucide="arrow-up-circle" class="w-3 h-3"></i>
+                                <span id="btn-upgrade-album-tracks-label">Tout upgrader</span>
+                            </button>
+                            <button type="button" id="btn-resolve-album-conflicts" onclick="resolveAlbumTrackConflicts()"
+                                class="hidden px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/40 text-[11px] font-sans font-semibold inline-flex items-center gap-1.5 transition">
+                                <i data-lucide="wand-2" class="w-3 h-3"></i>
+                                <span id="btn-resolve-album-conflicts-label">Résoudre les conflits</span>
+                            </button>
+                            <span id="modal-album-tracks-summary" class="font-mono"></span>
+                        </div>
+                    </div>
+                    <div id="modal-album-tracks-list" class="divide-y divide-slate-800/60"></div>
+                </div>
+
+                <!-- POCHETTES MULTIPLES DE L'ALBUM (MODE ÉDITION ALBUM) -->
+                <div id="album-covers-box" class="space-y-2.5 border-t border-slate-800 pt-4 hidden">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h4 id="album-covers-title" class="text-xs font-semibold uppercase tracking-wider text-slate-400">Pochettes présentes dans l'album</h4>
+                        <span class="text-[11px] text-slate-500">Cliquer pour appliquer à tout l'album</span>
+                    </div>
+                    <div id="album-covers-list" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+                </div>
+            </div>
+
+            <!-- Footer fixe de la modale (Actions principales toujours accessibles sur mobile) -->
+            <div class="px-4 sm:px-6 py-3.5 border-t border-slate-800 bg-[#0d1424] flex items-center justify-between gap-2.5 shrink-0 pb-modal-safe">
+                <button id="btn-modal-delete" onclick="deleteTrackFromLibrary(document.getElementById('modal-track-id').value, true, this)"
+                    class="py-2.5 px-3.5 bg-red-600/20 hover:bg-red-600 text-red-400 hover:text-white border border-red-500/30 text-xs font-medium rounded-xl flex items-center gap-1.5 shrink-0">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i> <span>Supprimer</span>
+                </button>
+                <button id="btn-modal-save" onclick="saveModalTags()"
+                    class="ml-auto flex-1 sm:flex-initial py-2.5 px-5 bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white text-xs sm:text-sm font-medium rounded-xl flex items-center justify-center gap-1.5">
+                    <i data-lucide="save" class="w-4 h-4"></i> <span>Enregistrer</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODALE PHOTO D'ARTISTE (RECHERCHE + EXISTANT JELLYFIN) -->
+    <div id="artist-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="card-panel rounded-t-2xl sm:rounded-2xl w-full max-w-4xl max-h-[92dvh] flex flex-col shadow-2xl overflow-hidden">
+
+            <!-- Header fixe -->
+            <div class="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-800 flex items-center justify-between shrink-0 bg-[#111827]">
+                <h3 class="text-base sm:text-lg font-bold text-white flex items-center gap-2 min-w-0">
+                    <i data-lucide="mic-2" class="w-5 h-5 text-blue-400 shrink-0"></i>
+                    <span id="artist-modal-title" class="truncate">Photo de l'artiste</span>
+                </h3>
+                <button onclick="closeArtistModal()" class="p-1.5 rounded-lg bg-slate-800 sm:bg-transparent text-slate-300 hover:text-white shrink-0">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Contenu scrollable -->
+            <div class="p-4 sm:p-6 overflow-y-auto overflow-x-hidden space-y-4 sm:space-y-5 flex-1">
+                <!-- Dossier artiste & statut Jellyfin -->
+                <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#0b1120] border border-slate-800 text-[11px] sm:text-xs text-slate-300 font-mono">
+                    <div class="flex items-center gap-2 min-w-0 flex-1">
+                        <i data-lucide="folder-open" class="w-4 h-4 text-blue-400 shrink-0"></i>
+                        <span id="artist-modal-folder" class="truncate select-all"></span>
+                    </div>
+                    <span id="artist-modal-jellyfin-badge" class="px-2 py-0.5 rounded-md text-[10px] font-sans font-medium shrink-0"></span>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 items-start">
+                    <!-- Colonne Photo actuelle / Drop-zone -->
+                    <div class="flex md:flex-col items-center gap-3 min-w-0">
+                        <div id="artist-modal-preview"
+                            class="relative w-24 h-24 md:w-full md:h-auto md:aspect-square rounded-xl bg-[#0b1120] border border-slate-800 flex flex-col items-center justify-center overflow-hidden text-slate-500 shrink-0 transition select-none">
+                        </div>
+                        <div class="flex-1 md:w-full space-y-1.5 min-w-0">
+                            <label class="block w-full py-2.5 sm:py-2 px-3 bg-slate-800 hover:bg-slate-700 active:bg-slate-600 text-white text-xs font-medium rounded-xl text-center cursor-pointer transition">
+                                <i data-lucide="upload" class="w-3.5 h-3.5 inline mr-1"></i> Importer une photo
+                                <input type="file" id="artist-modal-file" accept="image/*" onchange="onArtistFileSelected()" class="hidden">
+                            </label>
+                            <button type="button" id="btn-remove-artist-photo" onclick="removeArtistModalPhoto()"
+                                class="hidden w-full py-2 sm:py-1.5 px-3 bg-red-600/15 hover:bg-red-600/30 text-red-400 border border-red-500/30 text-xs font-medium rounded-xl text-center transition">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5 inline mr-1"></i> Supprimer folder.jpg
+                            </button>
+                            <p class="text-[11px] text-slate-500 md:text-center">Glisser-déposer ou JPG/PNG</p>
+                        </div>
+                    </div>
+
+                    <!-- Colonne Recherche & Albums de l'artiste -->
+                    <div class="md:col-span-2 min-w-0 space-y-4">
+                        <div class="space-y-2">
+                            <label class="block text-xs text-slate-400">Recherche en ligne (Deezer, Wikimedia Commons, Wikipedia)</label>
+                            <div class="flex flex-col sm:flex-row gap-2">
+                                <input type="text" id="artist-modal-query" placeholder="Nom de l'artiste..."
+                                    onkeydown="if(event.key==='Enter'){ event.preventDefault(); searchArtistImages(); }"
+                                    class="flex-1 px-3 py-2.5 sm:py-2 text-base sm:text-sm rounded-xl bg-[#0b1120] border border-slate-700 text-white focus:border-blue-500 focus:outline-none">
+                                <button type="button" id="btn-search-artist-images" onclick="searchArtistImages()"
+                                    class="py-2.5 sm:py-2 px-4 bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white text-xs font-medium rounded-xl flex items-center justify-center gap-1.5 shrink-0">
+                                    <i data-lucide="search" class="w-4 h-4"></i> <span>Rechercher</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="space-y-2">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div class="text-xs text-slate-400">Albums présents dans la bibliothèque</div>
+                                <button type="button" id="btn-search-artist-discography" onclick="searchArtistDiscography()"
+                                    class="px-2.5 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 text-emerald-300 border border-emerald-500/30 text-[11px] font-medium inline-flex items-center gap-1.5 transition">
+                                    <i data-lucide="disc" class="w-3.5 h-3.5"></i>
+                                    <span>Chercher albums / singles</span>
+                                </button>
+                            </div>
+                            <div id="artist-modal-albums" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Discographie en ligne (Albums / EP / Singles) -->
+                <div id="artist-discography-box" class="space-y-2.5 border-t border-slate-800 pt-4 hidden">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                            <i data-lucide="disc" class="w-3.5 h-3.5 text-emerald-400"></i>
+                            <span>Discographie en ligne (Albums & Singles)</span>
+                        </h4>
+                        <span id="artist-discography-count" class="text-[11px] text-slate-500">Cliquer pour ouvrir ou télécharger</span>
+                    </div>
+                    <div id="artist-discography-list" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3"></div>
+                </div>
+
+                <!-- Grille des résultats de photos d'artistes -->
+                <div id="artist-results-box" class="space-y-2.5 border-t border-slate-800 pt-4 hidden">
+                    <div class="flex items-center justify-between">
+                        <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Photos trouvées</h4>
+                        <span class="text-[11px] text-slate-500">Cliquer sur une image pour la sélectionner</span>
+                    </div>
+                    <div id="artist-results-list" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3"></div>
+                </div>
+            </div>
+
+            <!-- Footer fixe -->
+            <div class="px-4 sm:px-6 py-3.5 border-t border-slate-800 bg-[#0d1424] flex items-center justify-between gap-2.5 shrink-0 pb-modal-safe">
+                <button type="button" onclick="filterTracksFromArtistModal()"
+                    class="py-2.5 px-3.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium rounded-xl flex items-center gap-1.5 shrink-0">
+                    <i data-lucide="music" class="w-4 h-4 text-blue-400"></i> <span>Voir les pistes</span>
+                </button>
+                <button type="button" id="btn-save-artist-photo" onclick="saveArtistModalPhoto()"
+                    class="flex-1 sm:flex-initial py-2.5 px-5 bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white text-xs sm:text-sm font-medium rounded-xl flex items-center justify-center gap-1.5">
+                    <i data-lucide="save" class="w-4 h-4"></i> <span>Enregistrer folder.jpg</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- LIGHTBOX POCHETTE -->
+    <div id="cover-lightbox" onclick="closeCoverLightbox()" class="fixed inset-0 z-[60] bg-black/85 backdrop-blur-sm hidden flex items-center justify-center p-3 sm:p-4 cursor-zoom-out">
+        <div onclick="event.stopPropagation()" class="relative max-w-lg w-full card-panel rounded-2xl p-3 sm:p-4 space-y-3 shadow-2xl cursor-default">
+            <button onclick="closeCoverLightbox()" class="absolute top-2 right-2 sm:-top-3 sm:-right-3 z-10 w-9 h-9 sm:w-8 sm:h-8 rounded-full bg-slate-900/90 hover:bg-slate-700 border border-slate-600 text-white flex items-center justify-center shadow-lg">
+                <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+            <div class="aspect-square w-full rounded-xl overflow-hidden bg-[#0b1120] border border-slate-800 flex items-center justify-center">
+                <img id="lightbox-img" src="" alt="Pochette" class="w-full h-full object-contain">
+            </div>
+            <div class="text-center px-2">
+                <div id="lightbox-title" class="text-sm font-bold text-white truncate"></div>
+                <div id="lightbox-subtitle" class="text-xs text-slate-400 truncate mt-0.5"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- CONTENEUR DE TOASTS EMPILABLES (ANNULATION 20s) -->
+    <div id="toast-container" class="fixed bottom-20 sm:bottom-6 right-3 left-3 sm:left-auto sm:w-[420px] z-[70] flex flex-col gap-2.5 pointer-events-none"></div>
+    
+    <!-- Appels JS -->
+    <script src="/static/media-badges.js?v=09"></script>
+    <script src="/static/auth-navigation.js?v=09"></script>
+    <script src="/static/scan-import-history.js?v=09"></script>
+    <script src="/static/ytdlp-direct.js?v=09"></script>
+    <script src="/static/duplicates.js?v=09"></script>
+    <script src="/static/artist-modal.js?v=09"></script>
+    <script src="/static/autocomplete-rename.js?v=09"></script>
+    <script src="/static/library-view.js?v=09"></script>
+    <script src="/static/modal-providers.js?v=09"></script>
+    <script src="/static/tag-modal.js?v=09"></script>
+    <script src="/static/app.js?v=09"></script>
+
+</body>
+</html>

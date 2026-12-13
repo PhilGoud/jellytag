@@ -1,0 +1,36 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: jellytag
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-jellytag_db_password}
+      POSTGRES_DB: jellytag_db
+    volumes:
+      - ${APPDATA_HOST_PATH:-./data}/postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U jellytag -d jellytag_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build: .
+    image: philgoud/jellytag:latest
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=postgresql://jellytag:${POSTGRES_PASSWORD:-jellytag_db_password}@db/jellytag_db
+      - SECRET_KEY=${SECRET_KEY:-jellytag_secret_key_change_me}
+      - ADMIN_USER=${ADMIN_USER:-admin}
+      - ADMIN_PASS=${ADMIN_PASS:-jellytag}
+      - ACOUSTID_API_KEY=${ACOUSTID_API_KEY:-}
+      - JELLYFIN_URL=${JELLYFIN_URL:-}
+      - JELLYFIN_API_KEY=${JELLYFIN_API_KEY:-}
+    volumes:
+      - ${APPDATA_HOST_PATH:-./data}/cache:/tmp/jellytag_covers
+      - ${MUSIC_HOST_PATH:-./music}:/music
