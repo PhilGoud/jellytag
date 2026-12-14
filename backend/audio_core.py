@@ -1883,12 +1883,12 @@ def build_cover_atlas_page(
                 raw_img, _ = extract_cover_bytes(sample_filepath)
 
             if not raw_img:
-                print(f"[Atlas] Pochette introuvable pour slot={idx} hash={chash} ({sample_filepath})", flush=True)
+                print(f"[Atlas] Cover not found for slot={idx} hash={chash} ({sample_filepath})", flush=True)
                 return idx, None
 
             tile_img = _decode_pil_or_ffmpeg(raw_img)
             if tile_img is None:
-                print(f"[Atlas] Échec décodage image pour slot={idx} hash={chash} ({sample_filepath})", flush=True)
+                print(f"[Atlas] Failed to decode image for slot={idx} hash={chash} ({sample_filepath})", flush=True)
             return idx, tile_img
 
         has_any = False
@@ -4023,7 +4023,7 @@ def search_artist_images(artist: str = "") -> list[dict]:
                 seen_urls.add(pic_url)
                 score = round(difflib.SequenceMatcher(None, ref_str, cand_name.lower()).ratio() * 100, 1)
                 nb_albums = item.get("nb_album", 0)
-                sub = f"{nb_albums} album(s)" if nb_albums else "Artiste Deezer"
+                sub = f"{nb_albums} {'album' if nb_albums == 1 else 'albums'}" if nb_albums else "Artiste Deezer"
                 results.append({
                     "provider": "Deezer",
                     "score": score,

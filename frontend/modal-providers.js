@@ -195,7 +195,7 @@ function _computeHeaderForContext(viewKey) {
         const cnt = (pane.results || []).length;
         return {
             title: "Paroles trouvées (LRCLIB, NetEase, Lyrics.ovh)",
-            hint: (!pane.loading && cnt > 0) ? `${cnt} source(s)` : "",
+            hint: (!pane.loading && cnt > 0) ? `${cnt} ${cnt > 1 ? "sources" : "source"}` : "",
         };
     }
     if (viewKey === "year") {

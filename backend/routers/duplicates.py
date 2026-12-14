@@ -47,10 +47,28 @@ class DuplicateIgnoreRequest(BaseModel):
 def detect_duplicates(
     mode: str = "tracks",
     threshold: int = 90,
+    allow_cross_library: bool = False,
+    q: str = "",
     user: str = Depends(app_state.verify_token),
     db: Session = Depends(database.get_db),
 ):
     ratio_thresh = max(50, min(100, threshold)) / 100.0
+
+
+    def _is_cross_library_pair(r) -> bool:
+        if allow_cross_library:
+            return False
+        keys = r.keys() if hasattr(r, "keys") else ()
+        if "lib_a" in keys and "lib_b" in keys:
+            la, lb = r["lib_a"], r["lib_b"]
+            if la is not None and lb is not None and int(la) != int(lb):
+                return True
+        if "libs_a" in keys and "libs_b" in keys:
+            sa = {int(x) for x in (r["libs_a"] or []) if x is not None}
+            sb = {int(x) for x in (r["libs_b"] or []) if x is not None}
+            if sa and sb and not (sa & sb):
+                return True
+        return False
 
     def build_track_detail(prefix: str, row) -> dict:
         fpath = row[f"path_{prefix}"] or ""
@@ -70,6 +88,7 @@ def detect_duplicates(
             "year": row[f"year_{prefix}"] or "",
             "bitrate": row[f"bitrate_{prefix}"] or 0,
             "duration": row[f"dur_{prefix}"] or 0.0,
+            "library_id": row[f"lib_{prefix}"] if f"lib_{prefix}" in row.keys() else None,
             "has_cover": bool(row[f"cover_{prefix}"]),
             "cover_dimensions": row[f"cdim_{prefix}"] or "",
             "has_nfo": bool(row[f"nfo_{prefix}"]),
@@ -131,11 +150,11 @@ def detect_duplicates(
             )
             SELECT
                 round((p.final_sim * 100)::numeric, 1) AS sim,
-                t1.id AS id_a, t1.artist AS artist_a, t1.title AS title_a, t1.album AS album_a,
+                t1.id AS id_a, t1.library_id AS lib_a, t1.artist AS artist_a, t1.title AS title_a, t1.album AS album_a,
                 t1.track_number AS track_a, t1.year AS year_a, t1.bitrate AS bitrate_a, t1.duration AS dur_a,
                 t1.has_cover AS cover_a, t1.cover_dimensions AS cdim_a, t1.has_nfo AS nfo_a,
                 t1.filepath AS path_a, t1.filename AS file_a, t1.file_size AS size_a,
-                t2.id AS id_b, t2.artist AS artist_b, t2.title AS title_b, t2.album AS album_b,
+                t2.id AS id_b, t2.library_id AS lib_b, t2.artist AS artist_b, t2.title AS title_b, t2.album AS album_b,
                 t2.track_number AS track_b, t2.year AS year_b, t2.bitrate AS bitrate_b, t2.duration AS dur_b,
                 t2.has_cover AS cover_b, t2.cover_dimensions AS cdim_b, t2.has_nfo AS nfo_b,
                 t2.filepath AS path_b, t2.filename AS file_b, t2.file_size AS size_b
@@ -170,6 +189,7 @@ def detect_duplicates(
                     coalesce(nullif(cover_hash, ''), 'none') AS cover_hash,
                     count(*) AS track_count,
                     max(norm_album) AS n_album,
+                    array_remove(array_agg(DISTINCT library_id), NULL) AS libs,
                     normalize_match_text(coalesce(nullif(trim(album_artist), ''), nullif(trim(artist), ''), 'Inconnu'), 'artist') AS n_artist
                 FROM tracks
                 WHERE length(norm_album) >= 2
@@ -195,8 +215,8 @@ def detect_duplicates(
             )
             SELECT
                 round(((sim_alb * 0.65 + sim_art * 0.35) * 100)::numeric, 1) AS sim,
-                (a1).rep_id AS id_a, (a1).artist AS artist_a, (a1).album AS album_a, (a1).cover_hash AS chash_a, (a1).track_count AS count_a,
-                (a2).rep_id AS id_b, (a2).artist AS artist_b, (a2).album AS album_b, (a2).cover_hash AS chash_b, (a2).track_count AS count_b
+                (a1).rep_id AS id_a, (a1).artist AS artist_a, (a1).album AS album_a, (a1).cover_hash AS chash_a, (a1).track_count AS count_a, (a1).libs AS libs_a,
+                (a2).rep_id AS id_b, (a2).artist AS artist_b, (a2).album AS album_b, (a2).cover_hash AS chash_b, (a2).track_count AS count_b, (a2).libs AS libs_b
             FROM scored_albums
             WHERE sim_alb >= :min_alb_sim
               AND sim_art >= 0.55
@@ -301,7 +321,8 @@ def detect_duplicates(
                     min(id) AS rep_id,
                     trim(artist) AS artist,
                     count(*) AS track_count,
-                    max(norm_artist) AS n_artist
+                    max(norm_artist) AS n_artist,
+                    array_remove(array_agg(DISTINCT library_id), NULL) AS libs
                 FROM tracks
                 WHERE length(norm_artist) >= 2
                   AND lower(trim(coalesce(artist, ''))) NOT IN ('', 'inconnu', 'artiste inconnu', 'various artists', 'multi-artistes')
@@ -318,8 +339,8 @@ def detect_duplicates(
             )
             SELECT
                 round((sim * 100)::numeric, 1) AS sim,
-                (a1).rep_id AS id_a, (a1).artist AS artist_a, (a1).track_count AS count_a,
-                (a2).rep_id AS id_b, (a2).artist AS artist_b, (a2).track_count AS count_b
+                (a1).rep_id AS id_a, (a1).artist AS artist_a, (a1).track_count AS count_a, (a1).libs AS libs_a,
+                (a2).rep_id AS id_b, (a2).artist AS artist_b, (a2).track_count AS count_b, (a2).libs AS libs_b
             FROM scored
             WHERE sim >= :thresh
             ORDER BY sim DESC
@@ -388,7 +409,7 @@ def detect_duplicates(
                 "id": rep_id,
                 "label": art_name,
                 "track_count": int(track_cnt),
-                "sublabel": f"{track_cnt} piste(s) dans la bibliothèque",
+                "sublabel": f"{track_cnt} {'piste' if track_cnt == 1 else 'pistes'} dans la bibliothèque",
                 "albums": alb_list,
                 "tracks": tracks_by_artist.get(art_name, []),
             }
@@ -436,11 +457,11 @@ def detect_duplicates(
             )
             SELECT
                 round((m.sim_ratio * 100)::numeric, 1) AS sim,
-                t1.id AS id_a, t1.artist AS artist_a, t1.title AS title_a, t1.album AS album_a,
+                t1.id AS id_a, t1.library_id AS lib_a, t1.artist AS artist_a, t1.title AS title_a, t1.album AS album_a,
                 t1.track_number AS track_a, t1.year AS year_a, t1.bitrate AS bitrate_a, t1.duration AS dur_a,
                 t1.has_cover AS cover_a, t1.cover_dimensions AS cdim_a, t1.has_nfo AS nfo_a,
                 t1.filepath AS path_a, t1.filename AS file_a, t1.file_size AS size_a,
-                t2.id AS id_b, t2.artist AS artist_b, t2.title AS title_b, t2.album AS album_b,
+                t2.id AS id_b, t2.library_id AS lib_b, t2.artist AS artist_b, t2.title AS title_b, t2.album AS album_b,
                 t2.track_number AS track_b, t2.year AS year_b, t2.bitrate AS bitrate_b, t2.duration AS dur_b,
                 t2.has_cover AS cover_b, t2.cover_dimensions AS cdim_b, t2.has_nfo AS nfo_b,
                 t2.filepath AS path_b, t2.filename AS file_b, t2.file_size AS size_b

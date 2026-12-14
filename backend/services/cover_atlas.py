@@ -257,7 +257,7 @@ def _resolve_atlas_entries_on_disk(page_entries: list[tuple[str, str]]) -> list[
             app_state.bump_library_version()
     except Exception as e:
         db_res.rollback()
-        print(f"[Atlas] Info résolution chemins tuiles: {e}", flush=True)
+        print(f"[Atlas] Tile path resolution info: {e}", flush=True)
     finally:
         db_res.close()
 
@@ -517,7 +517,7 @@ def prebuild_atlas_pages_background(strict: bool = False, on_progress=None, on_t
         reconcile_missing_thumbs_before_sync(db_bg, on_step=on_thumb_progress)
         pages_data = sync_atlas_slots(db_bg)
         if not pages_data:
-            print("[Atlas] Aucune pochette à assembler.", flush=True)
+            print("[Atlas] No covers to assemble.", flush=True)
             return
         sorted_pages = sorted(pages_data.keys())
         total = len(sorted_pages)
@@ -528,13 +528,13 @@ def prebuild_atlas_pages_background(strict: bool = False, on_progress=None, on_t
             atlas_path = atlas_page_filename(page, page_ver)
             if os.path.exists(atlas_path):
                 continue
-            print(f"[Atlas] Génération de la planche {idx_p}/{total}...", flush=True)
+            print(f"[Atlas] Building sheet {idx_p}/{total}...", flush=True)
             ok = ensure_single_atlas_page_built(page, page_ver, page_entries, wait_timeout=120.0)
             if not ok or not os.path.exists(atlas_path):
                 raise RuntimeError(f"Échec de génération de la planche d'atlas {idx_p}/{total}")
-        print(f"[Atlas] {total} planche(s) prête(s).", flush=True)
+        print(f"[Atlas] {total} {'sheet' if total == 1 else 'sheets'} ready.", flush=True)
     except Exception as e:
-        print(f"[Atlas] Erreur génération atlas: {e}", flush=True)
+        print(f"[Atlas] Atlas generation error: {e}", flush=True)
         if strict:
             raise
     finally:

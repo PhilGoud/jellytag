@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jellytag v10.5 — Documentation</title>
+    <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+    <link rel="stylesheet" href="/static/styles.css?v=51">
+    <script src="/static/lucide.min.js"></script>
+    <style>
+        html, body { background-color: #090e1a; color: #e2e8f0; font-family: 'Inter', system-ui, -apple-system, sans-serif; color-scheme: dark; }
+        .card-panel { background-color: #111827; border: 1px solid #1e293b; }
+        .card-sub { background-color: #0b1120; border: 1px solid #1e293b; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+    <header id="help-header" class="border-b border-slate-800/80 bg-[#090e1a]/95 backdrop-blur sticky top-0 z-30"></header>
+    <div class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 flex flex-col lg:flex-row gap-6 flex-1">
+        <aside id="help-sidebar" class="hidden lg:block lg:w-64 shrink-0"></aside>
+        <main class="flex-1 min-w-0 space-y-6">
+            <div data-lang="fr" class="space-y-6">
+                <section class="card-panel rounded-2xl p-5 sm:p-6 space-y-3">
+                    <h2 class="text-lg font-bold text-white">Bienvenue dans le manuel Jellytag</h2>
+                    <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                        <strong class="text-white">Jellytag</strong> est une application web (PWA) auto-hébergée dédiée à la gestion, au contrôle qualité et à l'édition de métadonnées musicales pour <strong class="text-white">Jellyfin</strong>. Vos fichiers audio et tags locaux restent la source de vérité : Jellytag maintient une cohérence stricte entre vos fichiers (<code class="text-sky-300">MP3, FLAC, M4A, AAC, OGG, OPUS, WAV</code>), leurs pochettes (<code class="text-slate-200">cover.jpg</code> + embarquée), leurs paroles (<code class="text-slate-200">.lrc</code> + tag), les photos artistes (<code class="text-slate-200">folder.jpg</code>) et les fichiers <code class="text-slate-200">album.nfo</code> / <code class="text-slate-200">artist.nfo</code>.
+                    </p>
+                </section>
+
+                <section class="card-panel rounded-2xl p-5 sm:p-6 space-y-3">
+                    <h3 class="text-base font-bold text-white flex items-center gap-2"><i data-lucide="rocket" class="w-4 h-4 text-blue-400"></i> Démarrage rapide</h3>
+                    <ol class="text-xs sm:text-sm text-slate-300 space-y-2 list-decimal list-inside">
+                        <li><strong class="text-white">Déclarer vos bibliothèques & premier scan</strong> : dans <em>Fichiers</em>, ajoutez vos racines musicales (idéalement avec les mêmes chemins que Jellyfin) puis lancez un scan pour indexer, calculer les empreintes Chromaprint, le BPM et le ReplayGain.</li>
+                        <li><strong class="text-white">Connecter Jellyfin & services</strong> : dans <em>Outils</em>, renseignez votre serveur Jellyfin et lancez <strong class="text-white">Vérifier → Résoudre</strong> pour éviter les conflits de scrapers et d'<code class="text-slate-200">inotify</code>. Ajoutez si besoin votre clé gratuite AcoustID et votre <code class="text-slate-200">cookies.txt</code> YouTube Music.</li>
+                        <li><strong class="text-white">Nettoyer par KPI</strong> : dans <em>Bibliothèque</em>, cliquez sur les compteurs d'anomalies (Sans pochette, Dim. Pochette, Bitrate faible, Sans paroles…) pour corriger et upgrader votre collection.</li>
+                        <li><strong class="text-white">Éliminer les doublons & PWA mobile</strong> : utilisez la vue comparative plein écran dans <em>Outils</em>, et ajoutez Jellytag à l'écran d'accueil de votre téléphone pour partager directement depuis YouTube Music.</li>
+                    </ol>
+                </section>
+
+                <section class="card-panel rounded-2xl p-5 sm:p-6 space-y-3">
+                    <h3 class="text-base font-bold text-white flex items-center gap-2"><i data-lucide="shield-check" class="w-4 h-4 text-emerald-400"></i> Principes de sécurité</h3>
+                    <ul class="text-xs sm:text-sm text-slate-300 space-y-2 list-disc list-inside">
+                        <li><strong class="text-white">Mode brouillon</strong> : les modifications de pochette (import, rognage, étirement, suppression), paroles, critiques d'album et tags ne sont écrites sur disque qu'au clic sur <strong class="text-white">Enregistrer</strong>.</li>
+                        <li><strong class="text-white">Bibliothèques Fixes & Lecture seule (RO)</strong> : le mode <em>Fixe</em> empêche tout renommage/déplacement de fichier ; le mode <em>RO</em> bloque intégralement écriture et suppression (frontend + HTTP 403 backend).</li>
+                        <li><strong class="text-white">Double lecteur comparatif & corbeille 20 s</strong> : écoutez <em>Actuel</em> vs <em>Nouveau</em> avant d'écraser un audio, et annulez toute suppression de doublon pendant 20 secondes.</li>
+                    </ul>
+                </section>
+
+                <section class="card-panel rounded-2xl p-5 sm:p-6 space-y-3">
+                    <h3 class="text-base font-bold text-white flex items-center gap-2"><i data-lucide="globe" class="w-4 h-4 text-cyan-400"></i> Services & APIs intégrés</h3>
+                    <p class="text-xs text-slate-400">La majorité des sources fonctionnent sans compte ni clé API :</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-300">
+                        <div class="card-sub rounded-xl p-3"><strong class="text-white">iTunes & Deezer</strong> : pistes, albums, tracklists, genres, pochettes HD (600–1000 px), discographies & photos artistes.</div>
+                        <div class="card-sub rounded-xl p-3"><strong class="text-white">MusicBrainz & Cover Art Archive</strong> : UUIDs officiels, dates d'origine, tracklists et pochettes.</div>
+                        <div class="card-sub rounded-xl p-3"><strong class="text-white">LRCLIB, NetEase & Lyrics.ovh</strong> : paroles synchronisées (<code class="text-slate-200">.lrc</code>) et texte brut avec score de correspondance.</div>
+                        <div class="card-sub rounded-xl p-3"><strong class="text-white">AcoustID, Wikimedia & YT Music</strong> : identification acoustique Chromaprint, photos/critiques et téléchargement/upgrade avec PO Tokens.</div>
+                    </div>
+                </section>
+            </div>
+
+            <div data-lang="en" class="space-y-6 hidden">
+                <section class="card-panel rounded-2xl p-5 sm:p-6 space-y-3">
+                    <h2 class="text-lg font-bold text-white">Welcome to the Jellytag Manual</h2>
+                    <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                        <strong class="text-white">Jellytag</strong> is a self-hosted web (PWA) application for music library organization, quality control, and metadata editing built for <strong class="text-white">Jellyfin</strong>. Your local files and tags stay the source of truth: Jellytag keeps audio files (<code class="text-sky-300">MP3, FLAC, M4A, AAC, OGG, OPUS, WAV</code>), artwork (<code class="text-slate-200">cover.jpg</code> + embedded), lyrics (<code class="text-slate-200">.lrc</code> + tags), artist photos (<code class="text-slate-200">folder.jpg</code>), and <code class="text-slate-200">album.nfo</code> / <code class="text-slate-200">artist.nfo</code> strictly in sync.
+                    </p>
+                </section>
+
+                <section class="card-panel rounded-2xl p-5 sm:p-6 space-y-3">
+                    <h3 class="text-base font-bold text-white flex items-center gap-2"><i data-lucide="rocket" class="w-4 h-4 text-blue-400"></i> Quick Start</h3>
+                    <ol class="text-xs sm:text-sm text-slate-300 space-y-2 list-decimal list-inside">
+                        <li><strong class="text-white">Register libraries & first scan</strong>: in <em>Files</em>, add your music root folders (ideally matching Jellyfin paths) and run a scan to index tracks, Chromaprint fingerprints, BPM, and ReplayGain.</li>
+                        <li><strong class="text-white">Connect Jellyfin & services</strong>: in <em>Tools</em>, configure your Jellyfin server and run <strong class="text-white">Check → Resolve</strong> to avoid scraper and <code class="text-slate-200">inotify</code> conflicts. Optionally add your free AcoustID key and YouTube Music <code class="text-slate-200">cookies.txt</code>.</li>
+                        <li><strong class="text-white">Clean up via KPIs</strong>: in <em>Library</em>, click KPI counters (Missing cover, Cover dim., Low bitrate, Missing lyrics…) to fix and upgrade your collection.</li>
+                        <li><strong class="text-white">Deduplicate & Mobile PWA</strong>: use the fullscreen comparison workflow in <em>Tools</em>, and install Jellytag to your phone home screen to share tracks/playlists straight from YouTube Music.</li>
+                    </ol>
+                </section>
+
+                <section class="card-panel rounded-2xl p-5 sm:p-6 space-y-3">
+                    <h3 class="text-base font-bold text-white flex items-center gap-2"><i data-lucide="shield-check" class="w-4 h-4 text-emerald-400"></i> Safety Principles</h3>
+                    <ul class="text-xs sm:text-sm text-slate-300 space-y-2 list-disc list-inside">
+                        <li><strong class="text-white">Draft mode</strong>: artwork edits (upload, crop, stretch, delete), lyrics, album reviews, and tag changes are written to disk only when clicking <strong class="text-white">Save</strong>.</li>
+                        <li><strong class="text-white">Fixed & Read-Only (RO) libraries</strong>: <em>Fixed</em> prevents moving or renaming files; <em>RO</em> strictly blocks all writes and deletions (UI + HTTP 403 backend).</li>
+                        <li><strong class="text-white">Dual A/B player & 20 s undo trash</strong>: compare <em>Current</em> vs <em>New</em> audio before replacing any file, and undo deduplication deletions within 20 seconds.</li>
+                    </ul>
+                </section>
+
+                <section class="card-panel rounded-2xl p-5 sm:p-6 space-y-3">
+                    <h3 class="text-base font-bold text-white flex items-center gap-2"><i data-lucide="globe" class="w-4 h-4 text-cyan-400"></i> Integrated Services & APIs</h3>
+                    <p class="text-xs text-slate-400">Most sources work out of the box without any account or API key:</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-300">
+                        <div class="card-sub rounded-xl p-3"><strong class="text-white">iTunes & Deezer</strong>: tracks, albums, tracklists, genres, HD covers (600–1000 px), discographies & artist photos.</div>
+                        <div class="card-sub rounded-xl p-3"><strong class="text-white">MusicBrainz & Cover Art Archive</strong>: official UUIDs, original release dates, tracklists, and artwork.</div>
+                        <div class="card-sub rounded-xl p-3"><strong class="text-white">LRCLIB, NetEase & Lyrics.ovh</strong>: timestamped (<code class="text-slate-200">.lrc</code>) and plain lyrics with match scoring.</div>
+                        <div class="card-sub rounded-xl p-3"><strong class="text-white">AcoustID, Wikimedia & YT Music</strong>: Chromaprint identification, photos/reviews, and downloads/upgrades with PO Tokens.</div>
+                    </div>
+                </section>
+            </div>
+            <div id="help-pager"></div>
+        </main>
+    </div>
+    <script src="/static/help/help.js"></script>
+    <script>buildHelpLayout("index");</script>
+</body>
+</html>

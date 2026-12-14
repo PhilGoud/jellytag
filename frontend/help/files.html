@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jellytag v10.5 — Fichiers / Files</title>
+    <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+    <link rel="stylesheet" href="/static/styles.css?v=51">
+    <script src="/static/lucide.min.js"></script>
+    <style>
+        html, body { background-color: #090e1a; color: #e2e8f0; font-family: 'Inter', system-ui, -apple-system, sans-serif; color-scheme: dark; }
+        .card-panel { background-color: #111827; border: 1px solid #1e293b; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+    <header id="help-header" class="border-b border-slate-800/80 bg-[#090e1a]/95 backdrop-blur sticky top-0 z-30"></header>
+    <div class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 flex flex-col lg:flex-row gap-6 flex-1">
+        <aside id="help-sidebar" class="hidden lg:block lg:w-64 shrink-0"></aside>
+        <main class="flex-1 min-w-0 space-y-6">
+            <div data-lang="fr" class="space-y-6">
+                <section class="card-panel rounded-2xl p-5 sm:p-6 space-y-3">
+                    <h2 class="text-lg font-bold text-white">Fichiers : Multi-bibliothèques, Scan, Import & YT Music</h2>
+                    <ul class="text-xs sm:text-sm text-slate-300 space-y-2 list-disc list-inside">
+                        <li><strong class="text-white">Multi-bibliothèques</strong> : ajoutez autant de dossiers racines que nécessaire (ex: <em>Musique</em>, <em>FLAC</em>, <em>Compilations</em>), renommez-les au clic et lancez des scans ciblés par bibliothèque.</li>
+                        <li><strong class="text-amber-300">Mode Fixe (cadenas)</strong> : verrouille les chemins et noms de fichiers. Les tags, pochettes, paroles, ReplayGain et remplacements audio s'appliquent sur place, sans déplacer ni nettoyer de dossiers.</li>
+                        <li><strong class="text-sky-300">Mode Lecture seule (RO)</strong> : pour les volumes montés en <code class="text-slate-200">:ro</code>. Indexation et comparaison autorisées, toute écriture/suppression est bloquée.</li>
+                    </ul>
+                </section>
+
+                <section class="card-panel rounded-2xl p-5 sm:p-6 space-y-3">
+                    <h3 class="text-base font-bold text-white flex items-center gap-2"><i data-lucide="scan" class="w-4 h-4 text-blue-400"></i> Que fait le Scan ?</h3>
+                    <ul class="text-xs sm:text-sm text-slate-300 space-y-2 list-disc list-inside">
+                        <li><strong class="text-white">Audio & Streaming</strong> : applique <code class="text-slate-200">faststart</code> sans réencodage sur M4A/MP4, vérifie la durée réelle via <code class="text-slate-200">ffmpeg</code> (répare les en-têtes Xing/VBR corrompus et extensions erronées), calcule <strong class="text-white">ReplayGain EBU R128</strong> (piste & album) et l'empreinte Chromaprint.</li>
+                        <li><strong class="text-white">Tags Jellyfin</strong> : nettoie les valeurs génériques (<code class="text-slate-200">Track XX, Inconnu, 0000</code>), génère les tags de tri <code class="text-slate-200">*SORT</code> sans articles/accents, détecte <code class="text-slate-200">DISCNUMBER</code>, marque <code class="text-slate-200">COMPILATION</code> et sépare les <code class="text-slate-200">feat.</code>.</li>
+                        <li><strong class="text-white">Visuels, Paroles & NFO</strong> : synchro bidirectionnelle <code class="text-slate-200">cover.jpg ↔ tags</code> et <code class="text-slate-200">.lrc ↔ paroles</code>, mise à jour <code class="text-slate-200">album.nfo</code> / <code class="text-slate-200">artist.nfo</code>, récupération auto de <code class="text-slate-200">folder.jpg</code> (Deezer ≥ 95 %) et génération des planches d'atlas.</li>
+                        <li><strong class="text-white">Rangement & Hygiène</strong> (hors mode Fixe) : Title Case, classement <code class="text-slate-200">Artiste/Album/01 - Titre.ext</code>, suppression des fichiers 0 octet et dossiers orphelins, puis notification ciblée de Jellyfin.</li>
+                        <li><strong class="text-white">Option Rebuild complet</strong> : force la réindexation de la base, le retraitement des fichiers inchangés et la régénération complète de l'atlas.</li>
+                    </ul>
+                </section>
+
+                <section class="card-panel rounded-2xl p-5 sm:p-6 space-y-3">
+                    <h3 class="text-base font-bold text-white flex items-center gap-2"><i data-lucide="download-cloud" class="w-4 h-4 text-cyan-400"></i> Import, Upload direct, YouTube Music & Historique</h3>
+                    <ul class="text-xs sm:text-sm text-slate-300 space-y-2 list-disc list-inside">
+                        <li><strong class="text-white">Import depuis Sources</strong> : manuel ou automatique (60 s), avec copie des <code class="text-slate-200">.lrc</code> et suppression optionnelle de la source vérifiée par empreinte <strong class="text-white">SHA-256</strong>.</li>
+                        <li><strong class="text-white">Upload direct</strong> : envoyez des fichiers audio ou une archive <code class="text-slate-200">.zip</code> depuis votre appareil vers la bibliothèque choisie.</li>
+                        <li><strong class="text-white">YouTube Music & Playlists</strong> : recherche par mots-clés ou collage d'une URL (piste ou playlist). File d'attente autonome avec temporisation anti-rate-limit (<code class="text-slate-200">1, 2, 3, 5, 7, 11 min</code> sur HTTP 403/429).</li>
+                        <li><strong class="text-white">Historique unifié (30 jours)</strong> : filtres Import / Scan / YouTube Music / Upload / Échecs avec boutons d'édition et de correction rapide.</li>
+                    </ul>
+                </section>
+            </div>
+
+            <div data-lang="en" class="space-y-6 hidden">
+                <section class="card-panel rounded-2xl p-5 sm:p-6 space-y-3">
+                    <h2 class="text-lg font-bold text-white">Files: Multi-Libraries, Scan, Import & YT Music</h2>
+                    <ul class="text-xs sm:text-sm text-slate-300 space-y-2 list-disc list-inside">
+                        <li><strong class="text-white">Multi-libraries</strong>: register as many root folders as needed (e.g., <em>Music</em>, <em>FLAC</em>, <em>Compilations</em>), rename inline by clicking the name, and run library-scoped scans.</li>
+                        <li><strong class="text-amber-300">Fixed mode (lock)</strong>: locks file paths and filenames. Tags, covers, lyrics, ReplayGain, and audio replacements are applied in place without moving files or cleaning folders.</li>
+                        <li><strong class="text-sky-300">Read-Only mode (RO)</strong>: for volumes mounted with <code class="text-slate-200">:ro</code>. Indexing and comparison work normally while all writes and deletions are blocked.</li>
+                    </ul>
+                </section>
+
+                <section class="card-panel rounded-2xl p-5 sm:p-6 space-y-3">
+                    <h3 class="text-base font-bold text-white flex items-center gap-2"><i data-lucide="scan" class="w-4 h-4 text-blue-400"></i> What Does a Scan Do?</h3>
+                    <ul class="text-xs sm:text-sm text-slate-300 space-y-2 list-disc list-inside">
+                        <li><strong class="text-white">Audio & Streaming</strong>: lossless <code class="text-slate-200">faststart</code> on M4A/MP4, true duration probing via <code class="text-slate-200">ffmpeg</code> (auto-repairs broken Xing/VBR headers and misnamed extensions), <strong class="text-white">ReplayGain EBU R128</strong> (track & album), and Chromaprint fingerprints.</li>
+                        <li><strong class="text-white">Jellyfin Tags</strong>: strips generic placeholders (<code class="text-slate-200">Track XX, Unknown, 0000</code>), writes article/accent-free <code class="text-slate-200">*SORT</code> tags, detects <code class="text-slate-200">DISCNUMBER</code>, sets <code class="text-slate-200">COMPILATION</code>, and splits <code class="text-slate-200">feat.</code>.</li>
+                        <li><strong class="text-white">Artwork, Lyrics & NFO</strong>: two-way <code class="text-slate-200">cover.jpg ↔ tags</code> and <code class="text-slate-200">.lrc ↔ embedded</code> sync, <code class="text-slate-200">album.nfo</code> / <code class="text-slate-200">artist.nfo</code> updates, auto <code class="text-slate-200">folder.jpg</code> (Deezer ≥ 95%), and atlas sheet generation.</li>
+                        <li><strong class="text-white">Organization & Hygiene</strong> (non-Fixed): Title Case, filing into <code class="text-slate-200">Artist/Album/01 - Title.ext</code>, removing 0-byte files & orphan folders, and targeted Jellyfin notifications.</li>
+                        <li><strong class="text-white">Full Rebuild option</strong>: forces full database reindexing, reprocessing of unchanged files, and full atlas regeneration.</li>
+                    </ul>
+                </section>
+
+                <section class="card-panel rounded-2xl p-5 sm:p-6 space-y-3">
+                    <h3 class="text-base font-bold text-white flex items-center gap-2"><i data-lucide="download-cloud" class="w-4 h-4 text-cyan-400"></i> Import, Direct Upload, YouTube Music & History</h3>
+                    <ul class="text-xs sm:text-sm text-slate-300 space-y-2 list-disc list-inside">
+                        <li><strong class="text-white">Import from Sources</strong>: manual or auto (60 s), copies companion <code class="text-slate-200">.lrc</code> files, and offers optional <strong class="text-white">SHA-256</strong> verified source deletion.</li>
+                        <li><strong class="text-white">Direct Upload</strong>: upload audio files or <code class="text-slate-200">.zip</code> archives straight from your device into a chosen library.</li>
+                        <li><strong class="text-white">YouTube Music & Playlists</strong>: search by keywords or paste a track/playlist URL. Autonomous download queue with progressive anti-rate-limit cooldowns (<code class="text-slate-200">1, 2, 3, 5, 7, 11 min</code> on HTTP 403/429).</li>
+                        <li><strong class="text-white">Unified History (30 days)</strong>: filter by Import / Scan / YouTube Music / Upload / Failures with quick edit/fix actions.</li>
+                    </ul>
+                </section>
+            </div>
+            <div id="help-pager"></div>
+        </main>
+    </div>
+    <script src="/static/help/help.js"></script>
+    <script>buildHelpLayout("files");</script>
+</body>
+</html>

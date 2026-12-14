@@ -1,3 +1,4 @@
+import time
 import os
 from datetime import datetime, timedelta
 from typing import Optional
@@ -308,7 +309,7 @@ def _flush_jellyfin_updates_now(updates: list[dict], db: Optional[Session] = Non
             json={"Updates": updates},
         )
         if r.status_code in (200, 202, 204):
-            return True, f"{len(updates)} chemin(s) notifié(s) à Jellyfin."
+            return True, f"{len(updates)} {'chemin notifié' if len(updates) == 1 else 'chemins notifiés'} à Jellyfin."
         return trigger_jellyfin_library_refresh(sess)
     except Exception as e:
         return False, f"Erreur notification ciblée Jellyfin : {e}"
@@ -400,7 +401,7 @@ def notify_jellyfin_paths_updated(
             _JF_DEBOUNCE_TIMER = _jf_threading.Timer(_JF_DEBOUNCE_SECONDS, _on_jellyfin_debounce_fire)
             _JF_DEBOUNCE_TIMER.daemon = True
             _JF_DEBOUNCE_TIMER.start()
-            return True, f"{len(_JF_PENDING_UPDATES)} chemin(s) mis en file pour notification Jellyfin (debounce 3s)."
+            return True, f"{len(_JF_PENDING_UPDATES)} {'chemin mis' if len(_JF_PENDING_UPDATES) == 1 else 'chemins mis'} en file pour notification Jellyfin (debounce 3s)."
 
     return _flush_jellyfin_updates_now(batch, db=db)
 
@@ -437,7 +438,7 @@ def trigger_jellyfin_library_refresh(db: Optional[Session] = None) -> tuple[bool
                 )
                 if r.status_code not in (200, 202, 204):
                     return False, f"Erreur Jellyfin lors du rafraîchissement (HTTP {r.status_code})."
-            return True, f"Rafraîchissement lancé sur {len(music_ids)} médiathèque(s) musicale(s)."
+            return True, f"Rafraîchissement lancé sur {len(music_ids)} {'médiathèque musicale' if len(music_ids) == 1 else 'médiathèques musicales'}."
 
         r_all = _jellyfin_request("POST", f"{base_url}/Library/Refresh", api_key, timeout=8)
         if r_all.status_code in (200, 202, 204):
@@ -723,7 +724,7 @@ def _inspect_jellyfin_music_library(base_url: str, api_key: str) -> dict:
         "conflicts": conflicts,
         "tips": tips,
         "message": (
-            f"{len(conflicts)} conflit(s) détecté(s) sur {', '.join(x['name'] for x in libraries_summary)}."
+            f"{len(conflicts)} {'conflit détecté' if len(conflicts) == 1 else 'conflits détectés'} sur {', '.join(x['name'] for x in libraries_summary)}."
             if conflicts
             else f"Aucun conflit détecté sur {', '.join(x['name'] for x in libraries_summary)}."
         ),
@@ -920,11 +921,132 @@ def _sync_libs(db: Session):
     app_state.set_music_libraries([{"id": r.id, "name": r.name, "path": r.path, "is_default": r.is_default, "is_fixed": bool(getattr(r, "is_fixed", False)), "sort_order": r.sort_order} for r in rows])
     return rows
 
+_JF_VF_CACHE: dict = {"ts": 0.0, "key": "", "music_libs": []}
+
+
+def _get_jellyfin_music_libs_cached(cfg: dict) -> list[dict]:
+    if not cfg.get("has_config"):
+        return []
+    now = time.time()
+    url = (cfg.get("url") or "").rstrip("/")
+    api_key = cfg.get("api_key") or ""
+    cache_key = f"{url}|{api_key}"
+    if _JF_VF_CACHE["key"] == cache_key and (now - _JF_VF_CACHE["ts"]) < 30.0:
+        return _JF_VF_CACHE["music_libs"]
+    try:
+        r = _jellyfin_request("GET", f"{url}/Library/VirtualFolders", api_key, timeout=3)
+        if r.status_code == 200:
+            folders = r.json() or []
+            music_libs: list[dict] = []
+            for vf in folders:
+                ctype = (vf.get("CollectionType") or "").strip().lower()
+                if ctype != "music":
+                    continue
+                vf_name = (vf.get("Name") or "Jellyfin").strip()
+                item_id = str(vf.get("ItemId") or "").strip()
+                locs = [os.path.abspath(loc).rstrip("/") for loc in (vf.get("Locations") or []) if loc]
+                sample_rel_paths: list[str] = []
+                if item_id and locs:
+                    try:
+                        ir = _jellyfin_request(
+                            "GET",
+                            f"{url}/Items?ParentId={item_id}&Recursive=true&IncludeItemTypes=Audio&Fields=Path&Limit=5",
+                            api_key,
+                            timeout=3,
+                        )
+                        if ir.status_code == 200:
+                            for it in (ir.json() or {}).get("Items") or []:
+                                ipath = (it.get("Path") or "").strip()
+                                if not ipath:
+                                    continue
+                                for loc in locs:
+                                    prefix = loc.rstrip("/") + "/"
+                                    if ipath.startswith(prefix):
+                                        rel = ipath[len(prefix):].lstrip("/")
+                                        if rel:
+                                            sample_rel_paths.append(rel)
+                                        break
+                    except Exception:
+                        pass
+                music_libs.append({
+                    "name": vf_name,
+                    "name_low": vf_name.lower(),
+                    "locs": locs,
+                    "locs_low": [p.lower() for p in locs],
+                    "bases_low": [os.path.basename(p).lower() for p in locs if os.path.basename(p)],
+                    "sample_rel_paths": sample_rel_paths,
+                })
+            _JF_VF_CACHE["ts"] = now
+            _JF_VF_CACHE["key"] = cache_key
+            _JF_VF_CACHE["music_libs"] = music_libs
+            return music_libs
+    except Exception:
+        pass
+    return _JF_VF_CACHE["music_libs"] if _JF_VF_CACHE["key"] == cache_key else []
+
+
 @router.get("/libraries")
 def list_music_libraries(user: str = Depends(app_state.verify_token), db: Session = Depends(database.get_db)):
     rows = _sync_libs(db)
     cnts = dict(db.execute(text("SELECT library_id, count(*) FROM tracks WHERE library_id IS NOT NULL GROUP BY library_id")).fetchall())
-    return [{"id": r.id, "name": r.name, "path": r.path, "is_default": bool(r.is_default), "is_fixed": bool(getattr(r, "is_fixed", False)), "readonly": app_state.is_path_readonly(r.path), "exists": os.path.isdir(r.path), "track_count": int(cnts.get(r.id, 0))} for r in rows]
+    cfg = get_jellyfin_config(db)
+    jf_music_libs = _get_jellyfin_music_libs_cached(cfg)
+
+    out = []
+    for r in rows:
+        lib_norm = os.path.abspath(r.path).rstrip("/").lower()
+        lib_base = os.path.basename(lib_norm)
+        lib_name_low = (r.name or "").strip().lower()
+
+        matched_jf_name = ""
+        matched_jf_path = ""
+        same_path = False
+
+        # Passe 1 : chemin identique (ou sous-dossier direct)
+        for ent in jf_music_libs:
+            for p_orig, p_low in zip(ent["locs"], ent["locs_low"]):
+                if lib_norm == p_low or lib_norm.startswith(p_low + "/") or p_low.startswith(lib_norm + "/"):
+                    matched_jf_name = ent["name"]
+                    matched_jf_path = p_orig
+                    same_path = True
+                    break
+            if matched_jf_name:
+                break
+
+        # Passe 2 : chemins montés différents pour la même médiathèque musicale (preuve par fichiers relatifs ou nom exact)
+        if not matched_jf_name:
+            for ent in jf_music_libs:
+                rels = ent.get("sample_rel_paths") or []
+                if rels:
+                    if any(os.path.isfile(os.path.join(r.path, rel)) for rel in rels):
+                        matched_jf_name = ent["name"]
+                        matched_jf_path = ent["locs"][0] if ent["locs"] else ""
+                        same_path = False
+                        break
+                elif (
+                    (lib_base and lib_base in ent["bases_low"])
+                    or (lib_name_low and lib_name_low == ent["name_low"])
+                ):
+                    matched_jf_name = ent["name"]
+                    matched_jf_path = ent["locs"][0] if ent["locs"] else ""
+                    same_path = False
+                    break
+
+        out.append({
+            "id": r.id,
+            "name": r.name,
+            "path": r.path,
+            "is_default": bool(r.is_default),
+            "is_fixed": bool(getattr(r, "is_fixed", False)),
+            "readonly": app_state.is_path_readonly(r.path),
+            "exists": os.path.isdir(r.path),
+            "track_count": int(cnts.get(r.id, 0)),
+            "in_jellyfin": bool(matched_jf_name),
+            "jellyfin_name": matched_jf_name,
+            "jellyfin_path": matched_jf_path,
+            "jellyfin_path_match": same_path,
+        })
+    return out
 
 @router.post("/libraries")
 def create_music_library(payload: MusicLibraryCreate, background_tasks: BackgroundTasks, user: str = Depends(app_state.verify_token), db: Session = Depends(database.get_db)):
@@ -1922,7 +2044,7 @@ def run_scan_job(force_rebuild: bool = False, organize: bool = True, imported_ma
             st_scan["current_file"] = "Rafraîchissement de la médiathèque Jellyfin..."
             trigger_jellyfin_library_refresh(db)
         elif jellyfin_touched_dirs or jellyfin_deleted_paths:
-            st_scan["current_file"] = f"Notification ciblée Jellyfin ({len(jellyfin_touched_dirs)} dossier(s))..."
+            st_scan["current_file"] = f"Notification ciblée Jellyfin ({len(jellyfin_touched_dirs)} {'dossier' if len(jellyfin_touched_dirs) == 1 else 'dossiers'})..."
             notify_jellyfin_paths_updated(
                 modified_paths=jellyfin_touched_dirs,
                 deleted_paths=jellyfin_deleted_paths,

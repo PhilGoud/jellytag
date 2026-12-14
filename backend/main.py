@@ -400,7 +400,7 @@ def init_defaults():
                                 lt.library_id = int(ml["id"])
                     db.commit()
                     if fixed:
-                        print(f"[Audio] {fixed} piste(s) VBR recalibrée(s).", flush=True)
+                        print(f"[Audio] {fixed} {'piste VBR recalibrée' if fixed == 1 else 'pistes VBR recalibrées'}.", flush=True)
                 except Exception:
                     db.rollback()
 
@@ -418,8 +418,8 @@ def init_defaults():
                     app_state.set_boot_progress(
                         percent=22,
                         phase="Métadonnées fichiers",
-                        detail=f"Calcul de la taille sur {len(missing_sizes)} fichier(s)...",
-                        log_line=f"[FS] Updating disk size on {len(missing_sizes)} track(s)...",
+                        detail=f"Calcul de la taille sur {len(missing_sizes)} {'fichier' if len(missing_sizes) == 1 else 'fichiers'}...",
+                        log_line=f"[FS] Updating disk size on {len(missing_sizes)} {'track' if len(missing_sizes) == 1 else 'tracks'}...",
                     )
                     for ms in missing_sizes:
                         if ms.filepath and os.path.exists(ms.filepath):

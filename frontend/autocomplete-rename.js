@@ -298,7 +298,7 @@ async function applyFieldRename() {
         const updatedCount = Number(data.updated_count || (data.updated_tracks || []).length || 0);
         showInfoToast(
             "Champ renommé",
-            `${updatedCount} piste(s) mise(s) à jour (${sourceVal} → ${targetVal || "vide"}).`
+            `${updatedCount} ${updatedCount > 1 ? "pistes mises à jour" : "piste mise à jour"} (${sourceVal} → ${targetVal || "vide"}).`
         );
     } finally {
         setButtonLoading("btn-apply-field-rename", false);

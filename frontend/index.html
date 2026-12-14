@@ -13,8 +13,8 @@
     <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
     <link rel="apple-touch-icon" sizes="180x180" href="/icon-180.png">
     <link rel="stylesheet" href="/static/styles.css?v=51">
-    <script src="/static/i18n.js?v=10"></script>
-    <script src="/lucide.min.js"></script>
+    <script src="/static/i18n.js?v=33"></script>
+    <script src="/static/lucide.min.js"></script>
     <script>if (!window.lucide) { var s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/lucide@latest/dist/umd/lucide.min.js"; document.head.appendChild(s); }</script>
     <style>
         html, body {
@@ -69,6 +69,86 @@
         ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 4px; }
         ::-webkit-scrollbar-thumb:hover { background: #334155; }
     </style>
+<style id="dedup-responsive-height">
+@media (min-height: 750px) {
+    #dedup-fullscreen-body,
+    #dedup-modal-stage {
+        overflow: hidden !important;
+    }
+    #dedup-modal-ghosts {
+        display: flex !important;
+    }
+    .dedup-pair-card {
+        padding: 0.75rem !important;
+    }
+    .dedup-pair-card > * + * {
+        margin-top: 0.625rem !important;
+    }
+    .dedup-sides-grid {
+        gap: 0.625rem !important;
+    }
+    .dedup-side-card {
+        padding: 0.75rem !important;
+        gap: 0.625rem !important;
+    }
+    .dedup-side-body > * + * {
+        margin-top: 0.5rem !important;
+    }
+    .dedup-cover-box {
+        width: 3.75rem !important;
+        height: 3.75rem !important;
+        border-radius: 0.75rem !important;
+    }
+    .dedup-filepath-box {
+        white-space: normal !important;
+        word-break: break-all !important;
+        padding-top: 0.375rem !important;
+        padding-bottom: 0.375rem !important;
+    }
+    .dedup-actions-row {
+        padding-top: 0.5rem !important;
+    }
+    .dedup-actions-row button {
+        padding-top: 0.5rem !important;
+        padding-bottom: 0.5rem !important;
+        font-size: 0.75rem !important;
+    }
+}
+@media (min-width: 640px) {
+    .dedup-cover-box {
+        width: 5rem !important;
+        height: 5rem !important;
+    }
+}
+</style>
+<style id="mobile-fullscreen-modals">
+@media (max-width: 639px) {
+    #tag-modal,
+    #artist-modal {
+        align-items: stretch !important;
+        padding: 0 !important;
+    }
+    .modal-mobile-full {
+        height: 100% !important;
+        max-height: 100% !important;
+        border-radius: 0 !important;
+        border-left: 0 !important;
+        border-right: 0 !important;
+    }
+    .modal-mobile-full > div:first-child,
+    #dedup-fullscreen-modal > div:first-child,
+    #help-fullscreen-modal > div:first-child {
+        padding-top: calc(0.75rem + env(safe-area-inset-top, 0px)) !important;
+    }
+    .modal-mobile-full > div:last-child {
+        padding-bottom: calc(0.875rem + env(safe-area-inset-bottom, 0px)) !important;
+    }
+    #dedup-fullscreen-body,
+    #help-modal-iframe {
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+}
+</style>
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -196,6 +276,10 @@
                 </nav>
 
                 <div class="flex items-center gap-2">
+                    <button type="button" id="help-manual-btn" onclick="openHelpModal()" title="Aide / Documentation"
+                        class="p-1 text-slate-400 hover:text-white transition inline-flex items-center justify-center">
+                        <i data-lucide="help-circle" class="w-4 h-4"></i>
+                    </button>
                     <button type="button" id="lang-toggle-btn" onclick="toggleJellytagLanguage()" title="Switch language"
                         class="px-2 py-1 rounded-lg bg-slate-800/80 hover:bg-slate-700 border border-slate-700/80 text-[11px] font-mono font-semibold text-slate-200 transition">
                         FR
@@ -842,7 +926,7 @@
                                         <span>Procédure</span>
                                     </button>
                                 </div>
-                                <p id="ytdlp-cookies-status-detail" class="text-[11px] text-slate-400 truncate mt-0.5">
+                                <p id="ytdlp-cookies-status-detail" class="text-[11px] text-slate-400 whitespace-normal break-words leading-relaxed mt-0.5">
                                     Importe un export Netscape (renommé automatiquement en cookies.txt).
                                 </p>
                             </div>
@@ -913,7 +997,7 @@
                                     Vérification...
                                 </span>
                             </div>
-                            <p id="acoustid-status-detail" class="text-[11px] text-slate-400 truncate mt-0.5">
+                            <p id="acoustid-status-detail" class="text-[11px] text-slate-400 whitespace-normal break-words leading-relaxed mt-0.5">
                                 Renseigne ta clé API gratuite (<a href="https://acoustid.org/new-application" target="_blank" rel="noopener noreferrer" class="text-purple-400 hover:underline">acoustid.org</a>) pour identifier les pistes sans tags.
                             </p>
                         </div>
@@ -968,7 +1052,7 @@
                                         Vérification...
                                     </span>
                                 </div>
-                                <p id="jellyfin-status-detail" class="text-[11px] text-slate-400 truncate mt-0.5">
+                                <p id="jellyfin-status-detail" class="text-[11px] text-slate-400 whitespace-normal break-words leading-relaxed mt-0.5">
                                     Rafraîchit automatiquement la médiathèque musicale Jellyfin après chaque scan ou import.
                                 </p>
                             </div>
@@ -1145,92 +1229,134 @@
                     </div>
                 </div>
 
-                <!-- CADRE RENOMMAGE DE CHAMPS -->
-                <div class="card-panel rounded-2xl p-4 sm:p-6 shadow-xl space-y-4">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <div class="flex items-center gap-2.5">
-                            <div class="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/25 flex items-center justify-center text-amber-400 shrink-0">
-                                <i data-lucide="replace" class="w-4 h-4"></i>
+                <!-- GRILLE OUTILS BIBLIOTHÈQUE : RENOMMAGE DE CHAMPS & DÉDUPLICATION (2 COLONNES) -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 items-stretch">
+                    <!-- COLONNE GAUCHE : RENOMMAGE DE CHAMPS -->
+                    <div class="card-panel rounded-2xl p-4 sm:p-5 shadow-xl flex flex-col justify-between space-y-3.5">
+                        <div class="space-y-3.5">
+                            <div class="flex items-start gap-3">
+                                <div class="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/25 flex items-center justify-center text-amber-400 shrink-0">
+                                    <i data-lucide="replace" class="w-4 h-4"></i>
+                                </div>
+                                <div class="min-w-0 flex-1">
+                                    <h3 class="text-xs sm:text-sm font-semibold text-white">Renommage de champs</h3>
+                                    <p class="text-[11px] text-slate-400 mt-0.5">Remplace une valeur existante par une valeur cible sur l'ensemble des pistes correspondantes.</p>
+                                </div>
                             </div>
-                            <div>
-                                <h3 class="text-xs sm:text-sm font-semibold text-white">Renommage de champs</h3>
-                                <p class="text-[11px] text-slate-400">Remplace une valeur existante par une valeur cible sur l'ensemble des pistes correspondantes.</p>
-                            </div>
-                        </div>
-                    </div>
 
-                    <div role="group" onkeydown="if(event.key==='Enter' && event.target.tagName==='INPUT'){ event.preventDefault(); applyFieldRename(); }" class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-                        <div class="md:col-span-3">
-                            <label for="rename-field-type" class="block text-xs text-slate-400 mb-1">Champ</label>
-                            <select id="rename-field-type" onchange="onRenameFieldTypeChange()"
-                                class="w-full px-3 py-2.5 sm:py-2 text-base sm:text-sm rounded-xl bg-[#0b1120] border border-slate-700 text-white focus:outline-none focus:border-amber-500">
-                                <option value="genre">Genre</option>
-                                <option value="artist">Artiste</option>
-                                <option value="album_artist">Artiste de l'album</option>
-                                <option value="album">Album</option>
-                                <option value="title">Titre</option>
-                                <option value="year">Année</option>
-                            </select>
-                        </div>
+                            <div role="group" onkeydown="if(event.key==='Enter' && event.target.tagName==='INPUT'){ event.preventDefault(); applyFieldRename(); }" class="space-y-3">
+                                <div>
+                                    <label for="rename-field-type" class="block text-[11px] text-slate-400 mb-1">Champ à modifier</label>
+                                    <select id="rename-field-type" onchange="onRenameFieldTypeChange()"
+                                        class="w-full px-3 py-2 sm:py-1.5 text-base sm:text-xs rounded-xl bg-[#0b1120] border border-slate-700 text-white focus:outline-none focus:border-amber-500">
+                                        <option value="genre">Genre</option>
+                                        <option value="artist">Artiste</option>
+                                        <option value="album_artist">Artiste de l'album</option>
+                                        <option value="album">Album</option>
+                                        <option value="title">Titre</option>
+                                        <option value="year">Année</option>
+                                    </select>
+                                </div>
 
-                        <div class="md:col-span-4 space-y-1.5">
-                            <div class="flex items-center justify-between gap-2">
-                                <label for="rename-field-source" class="block text-xs text-slate-400">Valeur source</label>
-                                <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-300 cursor-pointer select-none">
-                                    <input type="checkbox" id="rename-field-case-sensitive" class="w-3.5 h-3.5 rounded accent-amber-500">
-                                    <span>Respecter la casse</span>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                    <div>
+                                        <label for="rename-field-source" class="block text-[11px] text-slate-400 mb-1">Valeur source</label>
+                                        <input type="text" id="rename-field-source" placeholder="Ex: chanson française"
+                                            class="w-full px-3 py-2 sm:py-1.5 text-base sm:text-xs rounded-xl bg-[#0b1120] border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-amber-500">
+                                    </div>
+                                    <div>
+                                        <label for="rename-field-target" class="block text-[11px] text-slate-400 mb-1">Valeur cible</label>
+                                        <input type="text" id="rename-field-target" placeholder="Ex: french pop"
+                                            class="w-full px-3 py-2 sm:py-1.5 text-base sm:text-xs rounded-xl bg-[#0b1120] border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-amber-500">
+                                    </div>
+                                </div>
+
+                                <label class="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-[#0b1120] border border-slate-800 text-xs text-slate-300 cursor-pointer select-none">
+                                    <input type="checkbox" id="rename-field-case-sensitive" class="w-4 h-4 rounded accent-amber-500 shrink-0">
+                                    <span>Respecter exactement la casse (majuscules / minuscules)</span>
                                 </label>
                             </div>
-                            <input type="text" id="rename-field-source" placeholder="Ex: chanson française"
-                                class="w-full px-3 py-2.5 sm:py-2 text-base sm:text-sm rounded-xl bg-[#0b1120] border border-slate-700 text-white focus:outline-none focus:border-amber-500">
                         </div>
 
-                        <div class="md:col-span-3">
-                            <label for="rename-field-target" class="block text-xs text-slate-400 mb-1">Valeur cible</label>
-                            <input type="text" id="rename-field-target" placeholder="Ex: french pop"
-                                class="w-full px-3 py-2.5 sm:py-2 text-base sm:text-sm rounded-xl bg-[#0b1120] border border-slate-700 text-white focus:outline-none focus:border-amber-500">
-                        </div>
-
-                        <div class="md:col-span-2">
+                        <div class="pt-1">
                             <button type="button" id="btn-apply-field-rename" onclick="applyFieldRename()"
-                                class="w-full py-2.5 px-4 bg-amber-600 hover:bg-amber-500 active:bg-amber-700 text-white text-xs sm:text-sm font-semibold rounded-xl flex items-center justify-center gap-1.5 transition">
-                                <i data-lucide="check" class="w-4 h-4"></i>
+                                class="w-full py-2 px-4 bg-amber-600 hover:bg-amber-500 active:bg-amber-700 text-white text-xs font-semibold rounded-xl flex items-center justify-center gap-1.5 transition">
+                                <i data-lucide="check" class="w-3.5 h-3.5"></i>
                                 <span>Renommer</span>
                             </button>
                         </div>
                     </div>
-                </div>
 
-                <div class="card-panel rounded-2xl p-4 sm:p-6 shadow-xl space-y-5 sm:space-y-6">
-                    <div class="flex flex-col sm:flex-row sm:items-end gap-3 sm:gap-4">
-                        <div class="flex-1 sm:flex-initial">
-                            <label class="block text-xs text-slate-400 mb-1">Cible de la déduplication</label>
-                            <select id="dedup-mode" onchange="onDedupModeChange()" class="w-full sm:w-auto px-3.5 py-2.5 sm:py-2 text-base sm:text-sm rounded-xl bg-[#0b1120] border border-slate-700 text-white">
-                                <option value="tracks">Pistes (Artiste + Titre)</option>
-                                <option value="albums">Albums</option>
-                                <option value="artists">Artistes</option>
-                            </select>
+                    <!-- COLONNE DROITE : DÉTECTION & TRAITEMENT DES DOUBLONS -->
+                    <div class="card-panel rounded-2xl p-4 sm:p-5 shadow-xl flex flex-col justify-between space-y-3.5">
+                        <div class="space-y-3.5">
+                            <div class="flex items-start gap-3">
+                                <div class="w-9 h-9 rounded-xl bg-blue-500/10 border border-blue-500/25 flex items-center justify-center text-blue-400 shrink-0">
+                                    <i data-lucide="copy-check" class="w-4 h-4"></i>
+                                </div>
+                                <div class="min-w-0 flex-1">
+                                    <h3 class="text-xs sm:text-sm font-semibold text-white">Détection & traitement des doublons</h3>
+                                    <p class="text-[11px] text-slate-400 mt-0.5">Compare et résout les pistes, albums ou artistes similaires dans une vue comparative plein écran.</p>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                                <div class="sm:col-span-5">
+                                    <label for="dedup-mode" class="block text-[11px] text-slate-400 mb-1">Cible</label>
+                                    <select id="dedup-mode" onchange="onDedupModeChange()"
+                                        class="w-full px-2.5 py-2 sm:py-1.5 text-base sm:text-xs rounded-xl bg-[#0b1120] border border-slate-700 text-white focus:outline-none focus:border-blue-500">
+                                        <option value="tracks">Pistes (Artiste + Titre)</option>
+                                        <option value="albums">Albums</option>
+                                        <option value="artists">Artistes</option>
+                                    </select>
+                                </div>
+                                <div class="sm:col-span-3">
+                                    <label for="dedup-threshold" class="block text-[11px] text-slate-400 mb-1">Similarité (%)</label>
+                                    <input type="number" id="dedup-threshold" value="90" min="60" max="100"
+                                        class="w-full px-2.5 py-2 sm:py-1.5 text-base sm:text-xs font-mono rounded-xl bg-[#0b1120] border border-slate-700 text-white focus:outline-none focus:border-blue-500">
+                                </div>
+                                <div class="sm:col-span-4">
+                                    <label for="dedup-sort" class="block text-[11px] text-slate-400 mb-1">Trier par</label>
+                                    <select id="dedup-sort" onchange="onDedupSortChange()"
+                                        class="w-full px-2.5 py-2 sm:py-1.5 text-base sm:text-xs rounded-xl bg-[#0b1120] border border-slate-700 text-white focus:outline-none focus:border-blue-500">
+                                        <option value="sim_desc">Similarité (↓)</option>
+                                        <option value="sim_asc">Similarité (↑)</option>
+                                        <option value="name_asc">Nom / Titre (A → Z)</option>
+                                        <option value="size_desc">Taille / Bitrate (↓)</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label for="dedup-search" class="block text-[11px] text-slate-400 mb-1">Filtre texte</label>
+                                <input type="text" id="dedup-search" spellcheck="false" autocomplete="off" placeholder='Rechercher ("casse", /exact/)...'
+                                    oninput="onDedupSearchInput()"
+                                    onkeydown="if(event.key==='Enter'){ event.preventDefault(); runDeduplication(); }"
+                                    class="w-full px-3 py-2 sm:py-1.5 text-base sm:text-xs rounded-xl bg-[#0b1120] border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-blue-500">
+                            </div>
+
+                            <div class="flex flex-wrap items-center gap-x-5 gap-y-2 px-3 py-2 rounded-xl bg-[#0b1120] border border-slate-800 text-xs text-slate-300">
+                                <label id="dedup-cross-lib-wrap" class="hidden items-center gap-2 cursor-pointer select-none">
+                                    <input type="checkbox" id="dedup-allow-cross-lib" class="w-4 h-4 rounded accent-blue-600 shrink-0">
+                                    <span>Entre 2 bibliothèques</span>
+                                </label>
+                                <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                                    <input type="checkbox" id="dedup-show-ignored" onchange="onToggleDedupShowIgnored()" class="w-4 h-4 rounded accent-blue-600 shrink-0">
+                                    <span>Inclut les ignorés</span>
+                                </label>
+                            </div>
                         </div>
-                        <div class="w-full sm:w-28">
-                            <label class="block text-xs text-slate-400 mb-1">Similarité (%)</label>
-                            <input type="number" id="dedup-threshold" value="90" min="60" max="100"
-                                class="w-full px-3.5 py-2.5 sm:py-2 text-base sm:text-sm rounded-xl bg-[#0b1120] border border-slate-700 text-white">
-                        </div>
-                        <button id="btn-run-dedup" onclick="runDeduplication()" class="w-full sm:w-auto py-3 sm:py-2 px-5 bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white text-sm font-medium rounded-xl flex items-center justify-center gap-2">
-                            <i data-lucide="search-check" class="w-4 h-4"></i> Rechercher les doublons
-                        </button>
-                        <label class="flex items-center gap-2.5 px-3.5 py-2.5 sm:py-2 rounded-xl bg-[#0b1120] border border-slate-700 hover:border-slate-600 text-xs sm:text-sm text-slate-300 cursor-pointer select-none">
-                            <input type="checkbox" id="dedup-show-ignored" onchange="onToggleDedupShowIgnored()" class="w-4 h-4 rounded accent-blue-600 shrink-0">
-                            <span>Ignorés (<span id="dedup-ignored-count" class="font-mono text-slate-200">0</span>)</span>
-                        </label>
-                    </div>
 
-                    <div id="duplicates-results" class="space-y-3">
-                        <p class="text-xs text-slate-400">Lance une recherche pour détecter les doublons par similarité ou empreinte audio.</p>
+                        <div class="space-y-2.5 pt-1">
+                            <button id="btn-run-dedup" type="button" onclick="runDeduplication()"
+                                class="w-full py-2 px-4 bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white text-xs font-semibold rounded-xl flex items-center justify-center gap-1.5 transition">
+                                <i data-lucide="search-check" class="w-3.5 h-3.5"></i>
+                                <span>Rechercher les doublons</span>
+                            </button>
+                            <div id="duplicates-results" class="empty:hidden space-y-2"></div>
+                        </div>
                     </div>
                 </div>
-
-                
             </section>
 
         </main>
@@ -1238,7 +1364,7 @@
 
     <!-- MODALE ÉDITION COMPLÈTE + LECTEUR + PROVIDERS (BOTTOM-SHEET SUR MOBILE) -->
     <div id="tag-modal" class="fixed inset-0 z-50 bg-black/85 hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
-        <div class="card-panel rounded-t-2xl sm:rounded-2xl w-full max-w-4xl max-h-[92dvh] flex flex-col shadow-2xl overflow-hidden">
+        <div class="card-panel modal-mobile-full rounded-none sm:rounded-2xl w-full max-w-4xl h-full sm:h-auto sm:max-h-[92dvh] flex flex-col shadow-2xl overflow-hidden">
 
             <!-- Header fixe de la modale -->
             <div class="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-800 flex items-center justify-between gap-2 shrink-0 bg-[#111827]">
@@ -1603,7 +1729,7 @@
 
     <!-- MODALE PHOTO D'ARTISTE (RECHERCHE + EXISTANT JELLYFIN) -->
     <div id="artist-modal" class="fixed inset-0 z-50 bg-black/85 hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
-        <div class="card-panel rounded-t-2xl sm:rounded-2xl w-full max-w-4xl max-h-[92dvh] flex flex-col shadow-2xl overflow-hidden">
+        <div class="card-panel modal-mobile-full rounded-none sm:rounded-2xl w-full max-w-4xl h-full sm:h-auto sm:max-h-[92dvh] flex flex-col shadow-2xl overflow-hidden">
 
             <!-- Header fixe -->
             <div class="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-800 flex items-center justify-between shrink-0 bg-[#111827]">
@@ -1731,17 +1857,104 @@
     <div id="toast-container" class="fixed bottom-20 sm:bottom-6 right-3 left-3 sm:left-auto sm:w-[420px] z-[70] flex flex-col gap-2.5 pointer-events-none"></div>
     
     <!-- Appels JS -->
-    <script src="/static/media-badges.js?v=10"></script>
-    <script src="/static/auth-navigation.js?v=10"></script>
-    <script src="/static/scan-import-history.js?v=10"></script>
-    <script src="/static/ytdlp-direct.js?v=10"></script>
-    <script src="/static/duplicates.js?v=10"></script>
-    <script src="/static/artist-modal.js?v=10"></script>
-    <script src="/static/autocomplete-rename.js?v=10"></script>
-    <script src="/static/library-view.js?v=10"></script>
-    <script src="/static/modal-providers.js?v=10"></script>
-    <script src="/static/tag-modal.js?v=10"></script>
-    <script src="/static/app.js?v=10"></script>
+    <script src="/static/media-badges.js?v=11"></script>
+    <script src="/static/auth-navigation.js?v=11"></script>
+    <script src="/static/scan-import-history.js?v=17"></script>
+    <script src="/static/ytdlp-direct.js?v=13"></script>
+    <script src="/static/duplicates.js?v=22"></script>
+    <script src="/static/artist-modal.js?v=12"></script>
+    <script src="/static/autocomplete-rename.js?v=12"></script>
+    <script src="/static/library-view.js?v=12"></script>
+    <script src="/static/modal-providers.js?v=12"></script>
+    <script src="/static/tag-modal.js?v=12"></script>
+    <script src="/static/app.js?v=11"></script>
+
+
+<div id="dedup-fullscreen-modal" class="fixed inset-0 z-[55] hidden w-full h-full overflow-hidden overscroll-none bg-[#060a13]/95 backdrop-blur-md flex-col select-none">
+    <div class="flex items-center justify-between gap-2 sm:gap-3 px-3 sm:px-6 py-2 sm:py-3 border-b border-slate-800 bg-[#0b1120] shrink-0">
+        <div class="flex items-center gap-3 min-w-0">
+            <i data-lucide="copy-check" class="w-5 h-5 text-blue-400 shrink-0"></i>
+            <h2 class="text-sm sm:text-base font-semibold text-white truncate">Traitement des doublons</h2>
+            <span id="dedup-modal-counter" class="text-xs font-mono px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700 shrink-0">0 / 0</span>
+            <div id="dedup-modal-queue-pill" class="hidden items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] bg-blue-950/60 border border-blue-500/40 text-blue-300"></div>
+        </div>
+        <button type="button" onclick="closeDedupFullscreenModal()" title="Fermer (Échap)"
+            class="p-2 rounded-lg bg-slate-800 hover:bg-red-600/20 text-slate-300 hover:text-red-300 border border-slate-700 transition">
+            <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+    </div>
+    <div id="dedup-modal-criteria-wrap" class="px-3 sm:px-6 pt-1.5 sm:pt-2.5 max-w-6xl w-full mx-auto shrink-0 hidden">
+        <div id="dedup-modal-criteria" class="flex flex-wrap items-center gap-2"></div>
+    </div>
+    <div id="dedup-fullscreen-body" class="flex-1 min-h-0 overflow-y-auto lg:overflow-hidden px-3 sm:px-6 py-1.5 sm:py-3 max-w-6xl w-full mx-auto flex flex-col"></div>
+</div>
+
+
+<div id="help-fullscreen-modal" class="fixed inset-0 z-[65] hidden w-full h-full overflow-hidden overscroll-none bg-[#060a13]/95 backdrop-blur-md flex-col">
+    <div class="flex items-center justify-between gap-3 px-4 sm:px-6 py-3 border-b border-slate-800 bg-[#0b1120] shrink-0">
+        <div class="flex items-center gap-3 min-w-0">
+            <i data-lucide="book-open" class="w-5 h-5 text-blue-400 shrink-0"></i>
+            <h2 class="text-sm sm:text-base font-semibold text-white truncate">Jellytag — Documentation</h2>
+            <span class="text-xs font-mono px-2.5 py-0.5 rounded-full bg-slate-800 text-sky-400 border border-slate-700 shrink-0">v10.5</span>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+            <button type="button" id="help-modal-lang-btn" onclick="toggleHelpModalLang()"
+                class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-mono font-semibold text-slate-200 transition">FR</button>
+            <button type="button" onclick="closeHelpModal()" title="Fermer (Échap)"
+                class="p-2 rounded-lg bg-slate-800 hover:bg-red-600/20 text-slate-300 hover:text-red-300 border border-slate-700 transition">
+                <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+        </div>
+    </div>
+    <iframe id="help-modal-iframe" src="about:blank" class="flex-1 min-h-0 w-full border-0 bg-[#090e1a]"></iframe>
+</div>
+<script>
+function openHelpModal() {
+    const modal = document.getElementById("help-fullscreen-modal");
+    const iframe = document.getElementById("help-modal-iframe");
+    const langBtn = document.getElementById("help-modal-lang-btn");
+    if (!modal || !iframe) return;
+    const lang = (document.getElementById("lang-toggle-btn")?.textContent || "fr").trim().toLowerCase();
+    if (langBtn) langBtn.textContent = lang.toUpperCase();
+    iframe.src = `/static/help/index.html?lang=${encodeURIComponent(lang)}&embed=1`;
+    modal.classList.remove("hidden");
+    modal.classList.add("flex");
+    document.body.dataset.helpPrevOverflow = document.body.style.overflow || "";
+    document.documentElement.dataset.helpPrevOverflow = document.documentElement.style.overflow || "";
+    document.body.style.overflow = "hidden";
+    document.documentElement.style.overflow = "hidden";
+    if (typeof lucide !== "undefined") lucide.createIcons();
+}
+function closeHelpModal() {
+    const modal = document.getElementById("help-fullscreen-modal");
+    const iframe = document.getElementById("help-modal-iframe");
+    if (!modal) return;
+    modal.classList.add("hidden");
+    modal.classList.remove("flex");
+    if (iframe) iframe.src = "about:blank";
+    document.body.style.overflow = document.body.dataset.helpPrevOverflow || "";
+    document.documentElement.style.overflow = document.documentElement.dataset.helpPrevOverflow || "";
+}
+function toggleHelpModalLang() {
+    const iframe = document.getElementById("help-modal-iframe");
+    if (iframe?.contentWindow?.toggleHelpLang) {
+        iframe.contentWindow.toggleHelpLang();
+    }
+}
+window.openHelpModal = openHelpModal;
+window.closeHelpModal = closeHelpModal;
+window.toggleHelpModalLang = toggleHelpModalLang;
+document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+        const m = document.getElementById("help-fullscreen-modal");
+        if (m && !m.classList.contains("hidden")) {
+            e.preventDefault();
+            e.stopPropagation();
+            closeHelpModal();
+        }
+    }
+}, true);
+</script>
 
 </body>
 </html>

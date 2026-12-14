@@ -831,12 +831,16 @@ function closeCoverLightbox() {
 
 document.addEventListener("keydown", (e) => {
     const lb = document.getElementById("cover-lightbox");
+    const dedupModal = document.getElementById("dedup-fullscreen-modal");
     const modal = document.getElementById("tag-modal");
     const artistModal = document.getElementById("artist-modal");
 
     if (e.key === "Escape") {
         if (lb && !lb.classList.contains("hidden")) {
             closeCoverLightbox();
+            return;
+        }
+        if (dedupModal && !dedupModal.classList.contains("hidden")) {
             return;
         }
         if (artistModal && !artistModal.classList.contains("hidden")) {
@@ -849,39 +853,6 @@ document.addEventListener("keydown", (e) => {
         }
         if (EDITING_TRACK_ID !== null) {
             cancelInlineEdit();
-        }
-        return;
-    }
-
-    const toolsTab = document.getElementById("tab-tools");
-    const isInputFocused = ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName);
-    if (
-        toolsTab && !toolsTab.classList.contains("hidden") &&
-        (!lb || lb.classList.contains("hidden")) &&
-        (!modal || modal.classList.contains("hidden")) &&
-        (!artistModal || artistModal.classList.contains("hidden")) &&
-        !isInputFocused &&
-        DUPLICATE_MATCHES.length > 0
-    ) {
-        const isTrackMode = DUPLICATE_MODE === "tracks" || DUPLICATE_MODE === "fingerprint";
-        const isAlbumMode = DUPLICATE_MODE === "albums";
-        const isArtistMode = DUPLICATE_MODE === "artists";
-        if (e.key === "ArrowLeft") {
-            e.preventDefault();
-            if (isAlbumMode) mergeAlbumDuplicate(ACTIVE_DUP_INDEX, "to_a");
-            else if (isArtistMode) mergeArtistDuplicate(ACTIVE_DUP_INDEX, "to_a");
-            else if (isTrackMode) resolveDuplicate(ACTIVE_DUP_INDEX, "keep_a");
-        } else if (e.key === "ArrowRight") {
-            e.preventDefault();
-            if (isAlbumMode) mergeAlbumDuplicate(ACTIVE_DUP_INDEX, "to_b");
-            else if (isArtistMode) mergeArtistDuplicate(ACTIVE_DUP_INDEX, "to_b");
-            else if (isTrackMode) resolveDuplicate(ACTIVE_DUP_INDEX, "keep_b");
-        } else if (e.key === "ArrowDown") {
-            e.preventDefault();
-            ignoreDuplicate(ACTIVE_DUP_INDEX);
-        } else if (e.key === "ArrowUp") {
-            e.preventDefault();
-            setActiveDuplicate(Math.max(0, ACTIVE_DUP_INDEX - 1), true);
         }
     }
 });
@@ -1375,7 +1346,7 @@ async function renderLibrary(options = {}) {
                 ? `<div class="pt-4 flex justify-center">
                     <button type="button" onclick="showMoreTracks()"
                         class="px-5 py-2.5 rounded-xl bg-[#111827] hover:bg-slate-800 border border-slate-800 text-xs font-medium text-blue-300 transition">
-                        Afficher plus (${remaining} piste(s) restante(s))
+                        Afficher plus (${remaining} ${remaining > 1 ? "pistes restantes" : "piste restante"})
                     </button>
                    </div>`
                 : "";
@@ -1451,7 +1422,7 @@ async function renderLibrary(options = {}) {
                         <div class="font-semibold text-white text-sm truncate">${escapeHtml(a.album)}</div>
                         <div class="text-xs text-slate-400 truncate">${escapeHtml(a.artist)}</div>
                         <div class="flex flex-wrap items-center gap-1.5 mt-1">
-                            <span class="text-[11px] text-blue-400">${a.trackCount} piste(s)</span>
+                            <span class="text-[11px] text-blue-400">${a.trackCount} ${a.trackCount > 1 ? "pistes" : "piste"}</span>
                             ${_renderGroupSummaryPill(a.bitrateSummary)}
                             ${multiCoverBadge}
                             ${multiAlbumArtistBadge}
@@ -1475,7 +1446,7 @@ async function renderLibrary(options = {}) {
                 ? `<div class="pt-4 flex justify-center">
                     <button type="button" onclick="showMoreCards()"
                         class="px-5 py-2.5 rounded-xl bg-[#111827] hover:bg-slate-800 border border-slate-800 text-xs font-medium text-blue-300 transition">
-                        Afficher plus (${remainingAlbums} album(s) restant(s))
+                        Afficher plus (${remainingAlbums} ${remainingAlbums > 1 ? "albums restants" : "album restant"})
                     </button>
                    </div>`
                 : "";
@@ -1523,8 +1494,8 @@ async function renderLibrary(options = {}) {
                         <div class="min-w-0 flex-1">
                             <div class="font-semibold text-white text-sm truncate">${escapeHtml(item.name)}</div>
                             <div class="text-[11px] text-slate-400 mt-0.5 flex flex-wrap items-center gap-1.5">
-                                <span>${item.count} piste(s)</span>
-                                ${item.albumCount ? `<span>• ${item.albumCount} album(s)</span>` : ""}
+                                <span>${item.count} ${item.count > 1 ? "pistes" : "piste"}</span>
+                                ${item.albumCount ? `<span>• ${item.albumCount} ${item.albumCount > 1 ? "albums" : "album"}</span>` : ""}
                                 ${_renderGroupSummaryPill(item.bitrateSummary)}
                             </div>
                         </div>
@@ -1543,7 +1514,7 @@ async function renderLibrary(options = {}) {
                 ? `<div class="pt-4 flex justify-center">
                     <button type="button" onclick="showMoreCards()"
                         class="px-5 py-2.5 rounded-xl bg-[#111827] hover:bg-slate-800 border border-slate-800 text-xs font-medium text-blue-300 transition">
-                        Afficher plus (${remainingArtists} artiste(s) restant(s))
+                        Afficher plus (${remainingArtists} ${remainingArtists > 1 ? "artistes restants" : "artiste restant"})
                     </button>
                    </div>`
                 : "";

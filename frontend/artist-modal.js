@@ -639,7 +639,7 @@ async function searchArtistDiscography() {
         const res = await apiFetch(`/api/artists/discography?artist=${encodeURIComponent(query)}`);
         if (ARTIST_MODAL_NAME !== targetArtist || document.getElementById("artist-modal")?.classList.contains("hidden")) return;
         ARTIST_DISCOGRAPHY_RESULTS = res.ok ? await res.json() : [];
-        if (countEl) countEl.textContent = `${ARTIST_DISCOGRAPHY_RESULTS.length} sortie(s) — Cliquer pour ouvrir`;
+        if (countEl) countEl.textContent = `${ARTIST_DISCOGRAPHY_RESULTS.length} ${ARTIST_DISCOGRAPHY_RESULTS.length > 1 ? "sorties" : "sortie"} — Cliquer pour ouvrir`;
         renderArtistDiscographyResults();
     } finally {
         if (ARTIST_MODAL_NAME === targetArtist) setButtonLoading("btn-search-artist-discography", false);

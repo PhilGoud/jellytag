@@ -3,6 +3,209 @@
     const STORAGE_KEY = "jellytag_lang";
 
     const FR_TO_EN = {
+        "Actif (env)": "Active (env)",
+        "Connexion Jellyfin valide": "Valid Jellyfin connection",
+        "Impossible de tester la connexion Jellyfin.": "Unable to test Jellyfin connection.",
+        "Suppression Jellyfin impossible": "Unable to delete Jellyfin configuration",
+        "Supprimer la configuration Jellyfin enregistrée ?": "Delete saved Jellyfin configuration?",
+        "Envoi...": "Sending...",
+        "Valeur source manquante": "Missing source value",
+        "Renommage...": "Renaming...",
+        "Bibliothèque en lecture seule": "Read-only library",
+        "Aucune modification possible sur une bibliothèque :ro.": "No modifications allowed on a :ro library.",
+        "Aucune piste correspondante trouvée.": "No matching tracks found.",
+        "Erreur lors du renommage": "Rename error",
+        "Impossible de renommer le champ.": "Unable to rename field.",
+        "N° de piste": "Track #",
+        "Dimensions pochette": "Cover dimensions",
+        "Bitrate": "Bitrate",
+        "Aucune parole — cliquer pour en ajouter": "No lyrics — click to add",
+        "Tous les tags, pochette & providers": "All tags, cover & providers",
+        "Ouvrir la modale de l'album": "Open album modal",
+        "Ouvrir la modale de l'artiste": "Open artist modal",
+        "Retirer ce filtre": "Remove this filter",
+        "Titre manquant": "Missing title",
+        "Artiste manquant": "Missing artist",
+        "Album manquant": "Missing album",
+        "Afficher les pistes de cet artiste": "Show tracks from this artist",
+        "Aucune photo": "No photo",
+        "Afficher les pistes de cet album": "Show tracks from this album",
+        "Recherche des tracklists sur iTunes, Deezer et MusicBrainz...": "Searching tracklists on iTunes, Deezer, and MusicBrainz...",
+        "Analyse acoustique et interrogation AcoustID...": "Analyzing audio and querying AcoustID...",
+        "Recherche d'album sur iTunes, Deezer et MusicBrainz...": "Searching albums on iTunes, Deezer, and MusicBrainz...",
+        "Recherche de pochettes sur iTunes, Deezer et MusicBrainz...": "Searching covers on iTunes, Deezer, and MusicBrainz...",
+        "Recherche du genre musical...": "Searching musical genre...",
+        "Recherche des paroles sur LRCLIB, NetEase et Lyrics.ovh...": "Searching lyrics on LRCLIB, NetEase, and Lyrics.ovh...",
+        "Initialisation de la recherche YouTube Music...": "Initializing YouTube Music search...",
+        "Recherche en cours...": "Searching...",
+        "(bascule en mode anonyme 128k max)": "(falling back to anonymous 128k max mode)",
+        "Erreur lors de l'analyse acoustique.": "Error during acoustic analysis.",
+        "Tu peux quand même cliquer sur": "You can still click",
+        "pour récupérer une nouvelle version audio, ou sur": "to fetch a new audio version, or",
+        "en bas de la modale.": "at the bottom of the modal.",
+        "Recherche sur iTunes, Deezer et MusicBrainz...": "Searching iTunes, Deezer, and MusicBrainz...",
+        "Correspondances AcoustID (empreinte audio)": "AcoustID matches (audio fingerprint)",
+        "Sources audio disponibles": "Available audio sources",
+        "Flux extrait avec ta session cookies.txt": "Stream extracted with your cookies.txt session",
+        "Session YouTube Music valide": "Valid YouTube Music session",
+        "Test session YTM...": "Testing YTM session...",
+        "Session YouTube Music active": "Active YouTube Music session",
+        "Impossible de tester la session YTM.": "Unable to test YTM session.",
+        "Erreur lors de la recherche yt-dlp.": "Error during yt-dlp search.",
+        "Passer l'interface en Français": "Switch interface to French",
+        "Trier les pistes": "Sort tracks",
+        "Ordre de tri des albums": "Album sort order",
+        "Guillemets \"...\" pour la casse exacte ; / au début ou à la fin (/texte/) pour exclure ce qui précède ou suit": "Quotes \"...\" for exact case; / at start or end (/text/) to exclude what precedes or follows",
+        "Ne déplace ni ne renomme les fichiers (métadonnées et remplacement sur place uniquement)": "Does not move or rename files (metadata and in-place replacement only)",
+        "Audio & streaming :": "Audio & streaming:",
+        "sans réencodage des M4A/MP4, normalisation": "without re-encoding M4A/MP4, normalizing",
+        "(piste & album) et empreintes acoustiques Chromaprint (doublons).": "(track & album) and Chromaprint audio fingerprints (duplicates).",
+        "Tags Jellyfin :": "Jellyfin tags:",
+        "nettoyage des valeurs génériques (": "cleanup of generic values (",
+        ") et commentaires spams, tags de tri sans articles/accents (": ") and spam comments, sort tags without articles/accents (",
+        "), détection": "), detection of",
+        "et séparation des": "and splitting of",
+        "Visuels, paroles & NFO :": "Artwork, lyrics & NFO:",
+        "↔ tags (conversion en JPEG standard, garde la meilleure résolution) et": "↔ tags (conversion to standard JPEG, keeps highest resolution) and",
+        "↔ paroles embarquées, mise à jour": "↔ embedded lyrics, updating",
+        "Rangement & Title Case :": "Organization & Title Case:",
+        "normalisation en Title Case et classement dans": "Title Case normalization and filing into",
+        "si multi-disque), déplacement de": "if multi-disc), moving",
+        "et conservation du fichier le plus volumineux en cas de doublon.": "and keeping the largest file when duplicates occur.",
+        "Hygiène & serveur :": "Hygiene & server:",
+        "suppression des fichiers vides (0 octet) et dossiers orphelins, retrait des suffixes": "removal of empty files (0 bytes) and orphan folders, stripping",
+        "et notification ciblée de Jellyfin en fin de scan.": "and targeted Jellyfin notification at the end of scan.",
+        "Bibliothèques & mode Fixe :": "Libraries & Fixed mode:",
+        "multi-bibliothèques avec renommage au clic, scan individuel et repli automatique si un dossier est absent. En mode": "multi-libraries with click-to-rename, individual scan, and automatic fallback if a folder is missing. In",
+        "(cadenas fermé), aucun déplacement ni renommage de fichier/chemin : tags, visuels, paroles et optimisation sont appliqués sur place.": "(closed padlock), no file or path moving/renaming: tags, artwork, lyrics, and optimization are applied in place.",
+        "Rebuild complet :": "Full rebuild:",
+        "force la réindexation de la base, le retraitement des éléments inchangés et la régénération des planches de l'atlas.": "forces database reindexing, reprocessing of unchanged items, and regeneration of atlas sheets.",
+        "Résultats": "Results",
+        "Ouvre une": "Open a",
+        "Dans": "In",
+        "Exporte les cookies au format": "Export cookies in",
+        "0 = toutes les pistes éligibles": "0 = all eligible tracks",
+        "0 = toutes les pistes sans paroles": "0 = all tracks without lyrics",
+        "Cliquer pour charger toutes les pistes de cet album dans la modale": "Click to load all tracks from this album into the modal",
+        "Écrasera l'original uniquement si tu cliques sur Enregistrer": "Will overwrite the original only if you click Save",
+        "Annuler ce remplacement audio et supprimer le fichier temporaire": "Cancel this audio replacement and delete the temporary file",
+        "Importer une pochette": "Import cover",
+        "Plusieurs artistes distincts : cliquer pour unifier ou laisser tel quel": "Multiple distinct artists: click to unify or leave as is",
+        "Plusieurs artistes d'album distincts : cliquer pour unifier ou laisser tel quel": "Multiple distinct album artists: click to unify or leave as is",
+        "Calculer / recalculer le BPM depuis l'audio": "Compute / recompute BPM from audio",
+        "Relancer cette recherche avec les tags actuels du formulaire": "Re-run this search with the current form tags",
+        "Aucune": "None",
+        "Importer un fichier .lrc ou .txt": "Import a .lrc or .txt file",
+        "Fermer (Échap)": "Close (Esc)",
+        "Cliquer pour renommer la bibliothèque": "Click to rename library",
+        "Basculer le mode Fixe (sans déplacer ni renommer les fichiers)": "Toggle Fixed mode (without moving or renaming files)",
+        "Supprimer la bibliothèque": "Delete library",
+        "Lecture seule (:ro) : modifications et suppression interdites": "Read-only (:ro): modifications and deletion disabled",
+        "Agrandir la pochette": "Enlarge cover",
+        "Identifier via l'empreinte audio AcoustID": "Identify via AcoustID audio fingerprint",
+        "Chemins traduits auto": "Auto-translated paths",
+        "NFO local OK": "Local NFO OK",
+        ".lrc local OK": "Local .lrc OK",
+        "Aucune médiathèque musicale trouvée sur Jellyfin.": "No music library found on Jellyfin.",
+        "Aucun conflit détecté.": "No conflicts detected.",
+        "Conseil de performance : chemin musical direct": "Performance tip: direct music path",
+        "Bibliothèque locale (non liée à Jellyfin)": "Local library (not linked to Jellyfin)",
+        "Présent sur Jellyfin": "Present on Jellyfin",
+        "Stopper": "Stop",
+        "Sélection stricte des pistes sans paroles...": "Strict selection of tracks without lyrics...",
+        "Sélection des pistes éligibles...": "Selecting eligible tracks...",
+
+        "Importe un export Netscape (renommé automatiquement en cookies.txt).": "Import a Netscape export (automatically renamed to cookies.txt).",
+        "Importe un export Netscape (renommé automatiquement en": "Import a Netscape export (automatically renamed to",
+
+        "Pour éviter que YouTube ne révoque les cookies par rotation en arrière-plan, effectue l'export avec l'extension": "To prevent YouTube from revoking cookies via background rotation, export them using the",
+        "(autorisée en navigation privée) :": "(allowed in private browsing):",
+        "1. Ouvre une": "1. Open a",
+        "nouvelle fenêtre de navigation privée": "new private/incognito window",
+        "et connecte-toi à ton compte sur :": "and sign in to your account at:",
+        "Copier": "Copy",
+        "Copié": "Copied",
+        "Copié !": "Copied!",
+        "2. Dans": "2. In",
+        "ce même onglet privé": "this same private tab",
+        ", colle et ouvre cette page statique (fige la rotation des cookies) :": ", paste and open this static page (freezes cookie rotation):",
+        "3. Exporte les cookies au format": "3. Export cookies in",
+        "depuis cette page,": "format from this page,",
+        "ferme immédiatement la fenêtre privée": "immediately close the private window",
+        "sans revenir en arrière, puis importe le fichier ici.": "without going back, then upload the file here.",
+
+        "paires restantes à traiter": "pairs left to process",
+        "paire restante à traiter": "pair left to process",
+
+        "Recherche de photos sur Deezer, Wikimedia et Wikipedia...": "Searching photos on Deezer, Wikimedia and Wikipedia...",
+        "Pistes de l'album": "Album tracks",
+        "Pistes de l'album (": "Album tracks (",
+        "Pistes sélectionnées": "Selected tracks",
+        "Pistes sélectionnées (": "Selected tracks (",
+        "Durée totale :": "Total duration:",
+        "Durée totale": "Total duration",
+
+        "Existant (folder.jpg)": "Existing (folder.jpg)",
+        "Recherche en ligne (Deezer, Wikimedia Commons, Wikipedia)": "Online search (Deezer, Wikimedia Commons, Wikipedia)",
+        "Chercher albums / singles": "Search albums / singles",
+        "Importer une photo": "Upload a photo",
+        "Supprimer folder.jpg": "Delete folder.jpg",
+        "Voir les pistes": "View tracks",
+
+        "Non modifiable en vue album": "Not editable in album view",
+        "Durée totale :": "Total duration:",
+
+        "RO · Suppression interdite": "RO · Deletion disabled",
+        "RO • Suppression interdite": "RO • Deletion disabled",
+        "/import/nouveaux_albums": "/import/new_albums",
+
+        "Traitement des doublons": "Duplicate resolution",
+        "Paire active": "Active pair",
+        "Ignorer": "Ignore",
+        "Passer": "Skip",
+        "Ignoré": "Ignored",
+        "Ne plus ignorer": "Unignore",
+        "Pochettes différentes": "Different covers",
+        "CARTE A": "CARD A",
+        "CARTE B": "CARD B",
+        "ARTISTE A": "ARTIST A",
+        "ARTISTE B": "ARTIST B",
+        "Garder A (supprimer B)": "Keep A (delete B)",
+        "Garder B (supprimer A)": "Keep B (delete A)",
+        "Fusionner vers A": "Merge into A",
+        "Fusionner vers B": "Merge into B",
+        "Reprendre": "Resume",
+        "Aucun doublon restant à traiter": "No duplicates left to process",
+        "Recherche des doublons en cours...": "Searching for duplicates...",
+        "Annuler la dernière action (↑)": "Undo last action (↑)",
+
+        "Cookies YouTube Music": "YouTube Music Cookies",
+        "Champ à modifier": "Field to modify",
+        "Respecter exactement la casse (majuscules / minuscules)": "Match exact case (uppercase / lowercase)",
+        "Détection & traitement des doublons": "Duplicate detection & resolution",
+        "Compare et résout les pistes, albums ou artistes similaires dans une vue comparative plein écran.": "Compare and resolve similar tracks, albums, or artists in a fullscreen comparison view.",
+        "Trier par": "Sort by",
+        "Similarité (↓)": "Similarity (↓)",
+        "Similarité (↑)": "Similarity (↑)",
+        "Nom / Titre (A → Z)": "Name / Title (A → Z)",
+        "Taille / Bitrate (↓)": "Size / Bitrate (↓)",
+        "Filtre texte": "Text filter",
+        "Entre 2 bibliothèques": "Across 2 libraries",
+        "Inclut les ignorés": "Include ignored",
+
+        "RO : Suppression interdite": "RO: Deletion disabled",
+        "— réindexe toute la base, retraite les fichiers inchangés et régénère toutes les planches de l'atlas.": "— reindexes the entire database, reprocesses unchanged files, and regenerates all atlas sheets.",
+        "Traitements en cours": "Running tasks",
+
+        "Plusieurs": "Multiple",
+        "Plusieurs albums": "Multiple albums",
+        "Plusieurs genres": "Multiple genres",
+        "Note & Description de l'album (album.nfo)": "Album Rating & Review (album.nfo)",
+        "UUID MusicBrainz actif": "MusicBrainz UUID active",
+        "Note /10": "Rating /10",
+        "Chercher description": "Fetch review",
+        "Critique ou présentation de l'album affichée dans Jellyfin (enregistrée dans album.nfo uniquement si tu cliques sur Enregistrer)...": "Album review or description displayed in Jellyfin (saved to album.nfo only when you click Save)...",
+
         // Général & Navigation
         "Éditeur de métadonnées & synchronisation Jellyfin": "Metadata editor & Jellyfin synchronization",
         "Identifiant": "Username",
@@ -546,17 +749,112 @@
     };
 
     const REGEX_RULES = [
+        [/^Connecté à (.+?) • Rafraîchissement automatique après scan \/ import\.$/i, (_, srv) => `Connected to ${srv} • Auto-refresh after scan / import.`],
+        [/^Serveur (.+?) joint et activé\.$/i, (_, srv) => `Server ${srv} reached and enabled.`],
+        [/^Synchronisation automatique active avec (.+?)\.$/i, (_, srv) => `Automatic sync active with ${srv}.`],
+        [/^Rafraîchissement lancé sur (\d+) médiathèques? musicales?\.$/i, (_, n) => `Refresh triggered on ${n} music ${Number(n) === 1 ? "library" : "libraries"}.`],
+        [/^(\d+) pistes? modifiées? \((.+?) → (.+?)\)\.?$/i, (_, n, src, dst) => `${n} ${Number(n) === 1 ? "track" : "tracks"} updated (${src} → ${dst}).`],
+        [/^Trier par\s+(.+)$/i, (_, col) => `Sort by ${translateText(col)}`],
+        [/^Artiste\s*:\s*(.+)$/i, (_, a) => `Artist: ${a}`],
+        [/^Album\s*:\s*(.+)$/i, (_, a) => `Album: ${a}`],
+        [/^(\d{4})\s*•\s*(\d+)\s+pistes?$/i, (_, y, n) => `${y} • ${n} ${Number(n) === 1 ? "track" : "tracks"}`],
+        [/^Pistes de l'album \((\d+)\)$/i, (_, n) => `Album tracks (${n})`],
+        [/^Durée totale\s*:\s*(.+)$/i, (_, d) => `Total duration: ${d}`],
+        [/^Tout télécharger \((\d+)\)$/i, (_, n) => `Download all (${n})`],
+        [/^Pochette actuelle\s*:\s*(.+)$/i, (_, dim) => `Current cover: ${dim}`],
+        [/^—\s*(.+?)\s*•\s*(\d+)\s+pistes?$/i, (_, prefix, n) => `— ${prefix} • ${n} ${Number(n) === 1 ? "track" : "tracks"}`],
+        [/^Erreur lors de la recherche\s*:\s*(.+)$/i, (_, err) => `Search error: ${translateText(err)}`],
+        [/^Erreur lors de l\'analyse acoustique\s*:\s*(.+)$/i, (_, err) => `Acoustic analysis error: ${translateText(err)}`],
+        [/^Erreur lors de la recherche d\'album\s*:\s*(.+)$/i, (_, err) => `Album search error: ${translateText(err)}`],
+        [/^Erreur lors de la recherche de pochettes\s*:\s*(.+)$/i, (_, err) => `Cover search error: ${translateText(err)}`],
+        [/^Erreur lors de la recherche d\'année\s*:\s*(.+)$/i, (_, err) => `Year search error: ${translateText(err)}`],
+        [/^Erreur lors de la recherche de genre\s*:\s*(.+)$/i, (_, err) => `Genre search error: ${translateText(err)}`],
+        [/^Erreur lors de la recherche du numéro de piste\s*:\s*(.+)$/i, (_, err) => `Track number search error: ${translateText(err)}`],
+        [/^Erreur lors de la recherche des paroles\s*:\s*(.+)$/i, (_, err) => `Lyrics search error: ${translateText(err)}`],
+        [/^Année actuelle\s*:\s*(.+)$/i, (_, y) => `Current year: ${y}`],
+        [/^Genre actuel\s*:\s*(.+)$/i, (_, g) => `Current genre: ${g}`],
+        [/^Piste actuelle\s*:\s*(.+)$/i, (_, trk) => `Current track: ${trk}`],
+        [/^Compte Premium actif \((\d+) kbps AAC débloqué\)\.$/i, (_, br) => `Active Premium account (${br} kbps AAC unlocked).`],
+        [/^Compte gratuit détecté \(plafonné à (\d+) kbps\)\.$/i, (_, br) => `Free account detected (capped at ${br} kbps).`],
+        [/^Compte gratuit \((\d+k)\)$/i, (_, br) => `Free account (${br})`],
+        [/^Session valide mais compte sans abonnement Premium \(plafonné à (\d+) kbps\)$/i, (_, br) => `Valid session, but account has no Premium subscription (capped at ${br} kbps)`],
+        [/^Tri des (\d+) sources? audio trouvées?\.\.\.$/i, (_, n) => `Sorting ${n} audio ${Number(n) === 1 ? "source" : "sources"} found...`],
+        [/^Étape (\d+)\/(\d+) — Recherche de « (.+) » sur YouTube Music \((.+)\)\.\.\.$/i, (_, s, tot, q, mode) => {
+            const mEn = /avec session cookies/i.test(mode) ? "with cookies session" : (/sans cookies|anonyme/i.test(mode) ? "without cookies" : mode);
+            return `Step ${s}/${tot} — Searching "${q}" on YouTube Music (${mEn})...`;
+        }],
+        [/^Étape (\d+)\/(\d+) — Analyse audio du candidat (\d+)\/(\d+) : « (.+) »\.\.\.$/i, (_, s, tot, idx, cnt, title) => `Step ${s}/${tot} — Analyzing audio for candidate ${idx}/${cnt}: "${title}"...`],
+        [/^Étape (\d+)\/(\d+) — (.+)$/i, (_, s, tot, rest) => `Step ${s}/${tot} — ${translateText(rest)}`],
+        [/^Connexion interrompue avec le serveur \((.+)\)\. Réessaie dans quelques secondes\.$/i, (_, err) => `Connection to server interrupted (${err}). Try again in a few seconds.`],
+        [/^Haute qualité\s*:\s*(.+)$/i, (_, q) => `High quality: ${q}`],
+        [/^Qualité correcte\s*:\s*(.+)$/i, (_, q) => `Fair quality: ${q}`],
+        [/^Qualité faible\s*:\s*(.+)$/i, (_, q) => `Low quality: ${q}`],
+        [/^(?:Médiathèque|Library)\s+"([^"]+)"\s*:\s*(Chemin aligné \(([^)]+)\)|Chemins traduits auto|Aligned path \(([^)]+)\)|Auto-translated paths)\s*•\s*(NFO local OK|NFO désactivé|NFO disabled)\s*•\s*(\d+)\s+(?:scrapers?\s+tags?|tag\s+scrapers?)\s*•\s*(\d+)\s+(?:scrapers?\s+images?|image\s+scrapers?)\s*•\s*(\.lrc local OK|\.lrc désactivé|\.lrc disabled)$/i, (_, lib, pathPart, p1, _p2, nfoPart, dlCount, imgCount, lrcPart) => {
+            const pathEn = /^Chemin aligné/i.test(pathPart) ? `Aligned path (${p1})` : (/^Chemins traduits auto/i.test(pathPart) ? "Auto-translated paths" : pathPart);
+            const nfoEn = /désactivé/i.test(nfoPart) ? "NFO disabled" : nfoPart;
+            const lrcEn = /désactivé/i.test(lrcPart) ? ".lrc disabled" : lrcPart;
+            const dlN = Number(dlCount);
+            const imgN = Number(imgCount);
+            return `Library "${lib}": ${pathEn} • ${nfoEn} • ${dlN} ${dlN === 1 ? "tag scraper" : "tag scrapers"} • ${imgN} ${imgN === 1 ? "image scraper" : "image scrapers"} • ${lrcEn}`;
+        }],
+        [/^Aucun conflit détecté(?:\s+sur\s+(.+?))?\.?(?:\s*\((\d{2}:\d{2}:\d{2})\))?$/i, (_, lib, ts) => `No conflicts detected${lib ? ` on ${lib}` : ""}.${ts ? ` (${ts})` : ""}`],
+        [/^(\d+)\s+conflits?\s+détectés?(?:\s+sur\s+(.+?))?\.?(?:\s*\((\d{2}:\d{2}:\d{2})\))?$/i, (_, n, lib, ts) => `${n} ${Number(n) === 1 ? "conflict" : "conflicts"} detected${lib ? ` on ${lib}` : ""}.${ts ? ` (${ts})` : ""}`],
+        [/^Contrôle de la bibliothèque musicale Jellyfin\s*\((\d{2}:\d{2}:\d{2})\)$/i, (_, ts) => `Jellyfin music library check (${ts})`],
+        [/^Les réglages et les chemins \((.+)\) de la bibliothèque musicale sont alignés avec Jellytag\.$/i, (_, p) => `Music library settings and paths (${p}) are aligned with Jellytag.`],
+        [/^Actuel\s*:\s*/i, () => "Current: "],
+        [/^Présent sur Jellyfin \((.+)\) — chemins non identiques \((.+)\)$/i, (_, name, paths) => `Present on Jellyfin (${name}) — paths do not match (${paths})`],
+        [/^Présent sur Jellyfin — chemins non identiques \((.+)\)$/i, (_, paths) => `Present on Jellyfin — paths do not match (${paths})`],
+        [/^Présent sur Jellyfin \((.+)\)$/i, (_, name) => `Present on Jellyfin (${name})`],
+        [/^•\s*(\d+) albums?$/, (_, n) => `• ${n} ${Number(n) === 1 ? "album" : "albums"}`],
+        [/^Afficher plus \((\d+) albums? restants?\)$/, (_, n) => `Show more (${n} ${Number(n) === 1 ? "album" : "albums"} remaining)`],
+        [/^Afficher plus \((\d+) artistes? restants?\)$/, (_, n) => `Show more (${n} ${Number(n) === 1 ? "artist" : "artists"} remaining)`],
+        [/^(\d+) pistes? dans la bibliothèque$/, (_, n) => `${n} ${Number(n) === 1 ? "track" : "tracks"} in library`],
+        [/^(\d+) pistes? renommées?\.$/, (_, n) => `${n} ${Number(n) === 1 ? "track" : "tracks"} renamed.`],
+        [/^(\d+) pistes? mises? à jour\.$/, (_, n) => `${n} ${Number(n) === 1 ? "track" : "tracks"} updated.`],
+        [/^(\d+) pistes? mises? à jour \((.+)\)\.$/, (_, n, d) => `${n} ${Number(n) === 1 ? "track" : "tracks"} updated (${d}).`],
+        [/^(\d+) retenues? • (\d+) ignorées? sur (\d+\/\d+)$/, (_, m1, m2, p) => `${m1} matched • ${m2} skipped out of ${p}`],
+        [/^(\d+) cookies? actifs?$/, (_, n) => `${n} active ${Number(n) === 1 ? "cookie" : "cookies"}`],
+        [/^Médiathèque "(.+)" : (.+) • (.+) • (\d+) scrapers? tags • (\d+) scrapers? images • (.+)$/, (_, lib, p, nfo, d, i, lrc) => `Library "${lib}": ${p} • ${nfo} • ${d} tag ${Number(d) === 1 ? "scraper" : "scrapers"} • ${i} image ${Number(i) === 1 ? "scraper" : "scrapers"} • ${lrc}`],
+        [/^(\d+) (?:points nécessitent|point nécessite) encore une attention\.$/, (_, n) => `${n} ${Number(n) === 1 ? "item still needs" : "items still need"} attention.`],
+        [/^(\d+) résultats?$/, (_, n) => `${n} ${Number(n) === 1 ? "result" : "results"}`],
+        [/^(\d+) pistes? de cet album masquées? par le filtre — cliquer pour charger tout l'album \((\d+) pistes?\)$/, (_, h, tot) => `${h} ${Number(h) === 1 ? "track" : "tracks"} from this album hidden by filter — click to load full album (${tot} ${Number(tot) === 1 ? "track" : "tracks"})`],
+        [/^(\d+) pistes? affichées? dans la modale\.$/, (_, n) => `${n} ${Number(n) === 1 ? "track" : "tracks"} displayed in modal.`],
+        [/^(\d+) pistes? renumérotées? en brouillon\.$/, (_, n) => `${n} ${Number(n) === 1 ? "track" : "tracks"} renumbered in draft.`],
+        [/^(\d+) pistes? enregistrées? • (\d+) pistes? en file sur le serveur\.$/, (_, u, q) => `${u} ${Number(u) === 1 ? "track" : "tracks"} saved • ${q} ${Number(q) === 1 ? "track" : "tracks"} queued on server.`],
+        [/^(\d+) pistes? synchronisées?\.$/, (_, n) => `${n} ${Number(n) === 1 ? "track" : "tracks"} synchronized.`],
+        [/^(\d+) sources?$/, (_, n) => `${n} ${Number(n) === 1 ? "source" : "sources"}`],
+        [/^(\d+) entrées? supprimées?\.$/, (_, n) => `${n} ${Number(n) === 1 ? "entry" : "entries"} deleted.`],
+        [/^(\d+) fichiers? traités? en arrière-plan\.$/, (_, n) => `${n} ${Number(n) === 1 ? "file" : "files"} processed in background.`],
+        [/^(\d+) sorties? — Cliquer pour ouvrir$/, (_, n) => `${n} ${Number(n) === 1 ? "release" : "releases"} — Click to open`],
+
+        [/^Photo de l'artiste\s*[—–-]\s*(.+)$/i, (m) => `Artist photo — ${m[1]}`],
+        [/^(\d{4})\s*•\s*(\d+)\s*pistes?$/i, (m) => `${m[1]} • ${m[2]} ${m[2] === "1" ? "track" : "tracks"}`],
+
+        [/^Cible\s*:\s*(.+)$/i, (m) => `Target: ${m[1]}`],
+        [/^Similarité\s*≥\s*(\d+)%$/i, (m) => `Similarity ≥ ${m[1]}%`],
+        [/^Filtre\s*:\s*(.+)$/i, (m) => `Filter: ${m[1]}`],
+        [/^Tri\s*:\s*(.+)$/i, (m) => `Sort: ${m[1]}`],
+        [/^(\d+)% similaire$/i, (m) => `${m[1]}% similar`],
+        [/^([\d.,]+)\s*Mo$/i, (m) => `${m[1]} MB`],
+        [/^([\d.,]+)\s*Ko$/i, (m) => `${m[1]} KB`],
+        [/^([\d.,]+)\s*Go$/i, (m) => `${m[1]} GB`],
+        [/^Annuler \((Supprimé|Ignoré|Précédent)\s*:\s*(.+)\)$/i, (m) => {
+            const map = { "supprimé": "Deleted", "ignoré": "Ignored", "précédent": "Previous" };
+            return `Undo (${map[m[1].toLowerCase()] || m[1]}: ${m[2]})`;
+        }],
+        [/^Précédent\s*:\s*(.+)$/i, (m) => `Previous: ${m[1]}`],
+
         [/^(\d+) lignes?$/, (_, n) => `${n} ${Number(n) > 1 ? "lines" : "line"}`],
-        [/^Calcul de la taille sur (\d+) fichier\(s\)\.\.\.$/, (_, n) => `Calculating file size on ${n} file(s)...`],
+        [/^Calcul de la taille sur (\d+) fichiers?\.\.\.$/, (_, n) => `Calculating file size on ${n} ${Number(n) === 1 ? "file" : "files"}...`],
         [/^0 \/ (\d+) pistes vérifiées$/, (_, tot) => `0 / ${tot} tracks checked`],
         [/^Paroles vérifiées : (\d+) \/ (\d+)$/, (_, a, b) => `Lyrics checked: ${a} / ${b}`],
         [/^Pistes inspectées : (\d+) \/ (\d+)$/, (_, a, b) => `Tracks inspected: ${a} / ${b}`],
         [/^Extraction des pochettes : (\d+) \/ (\d+)$/, (_, a, b) => `Extracting covers: ${a} / ${b}`],
         [/^Planche (\d+) \/ (\d+)$/, (_, a, b) => `Sheet ${a} / ${b}`],
-        [/^(\d+) piste\(s\)$/, (_, n) => `${n} track(s)`],
-        [/^(\d+) album\(s\)$/, (_, n) => `${n} album(s)`],
+        [/^(\d+) pistes?$/, (_, n) => `${n} ${Number(n) === 1 ? "track" : "tracks"}`],
+        [/^(\d+) albums?$/, (_, n) => `${n} ${Number(n) === 1 ? "album" : "albums"}`],
         [/^(.+?) ★$/, (_, name) => `${translateText(name)} ★`],
-        [/^Afficher plus \((\d+) piste\(s\) restante\(s\)\)$/, (_, n) => `Show more (${n} track(s) remaining)`],
+        [/^Afficher plus \((\d+) pistes? restantes?\)$/, (_, n) => `Show more (${n} ${Number(n) === 1 ? "track" : "tracks"} remaining)`],
         [/^(\d+) pistes?$/, (_, n) => `${n} ${Number(n) > 1 ? "tracks" : "track"}`],
         [/^Aujourd'hui à (\d{2}:\d{2})$/, (_, t) => `Today at ${t}`],
         [/^Hier à (\d{2}:\d{2})$/, (_, t) => `Yesterday at ${t}`],
@@ -570,8 +868,8 @@
         [/^Éditer l'album \((\d+)\)$/, (_, n) => `Edit album (${n})`],
         [/^Éditer la piste \((\d+)\)$/, (_, n) => `Edit track (${n})`],
         [/^Éditer \((\d+)\)$/, (_, n) => `Edit (${n})`],
-        [/^(\d+) piste\(s\) analysée\(s\)\.$/, (_, n) => `${n} track(s) analyzed.`],
-        [/^(\d+) conflit\(s\) détecté\(s\)\.$/, (_, n) => `${n} conflict(s) detected.`],
+        [/^(\d+) pistes? analysées?\.$/, (_, n) => `${n} ${Number(n) === 1 ? "track" : "tracks"} analyzed.`],
+        [/^(\d+) conflits? détectés?\.$/, (_, n) => `${n} ${Number(n) === 1 ? "conflict" : "conflicts"} detected.`],
     ];
 
     function detectBrowserLang() {
@@ -591,6 +889,50 @@
     let CURRENT_LANG = detectBrowserLang();
     let _observerPaused = false;
 
+    const _reportedBugs = new Set();
+    const _reportedMissing = new Map();
+
+    const RX_FR_ACCENTS = /[àâäéèêëîïôöùûüÿçœæÀÂÄÉÈÊËÎÏÔÖÙÛÜŸÇŒÆ]/;
+    const RX_FR_UI_WORDS = /\b(aucun|aucune|piste|pistes|bibliothèque|médiathèque|doublon|doublons|fichier|fichiers|dossier|dossiers|paramètres|réglages|synchronisation|vérification|vérifier|résoudre|enregistrer|supprimer|annuler|fermer|modifier|éditer|ajouter|importer|exporter|rechercher|filtrer|trier|écouter|garder|fusionner|ignorer|passer|détecté|détectés|aligné|alignés|désactivé|activé|lecture seule|chemin|chemins|paroles|pochette|pochettes|empreinte|similarité|aperçu|simuler|appliquer|lot|casse|remplacer|champ|champs|procédure|compte|débit|erreur|échec|impossible|disponible|obligatoire|optionnel|sélectionner|cliquer|glisser|déposer|introuvable|restante|restantes|valeur|manquant|manquante|manquants|manquantes|cible|renommage|incomplet|incomplets|incomplète|incomplètes|refusé|refusée|expiré|expirée|invalide|valide|actif|active|connecté|connectée|configuré|configurée|sauvegardé|sauvegardés)\b/i;
+    const RX_FR_GRAMMAR = /(?:^|\s)(?:l'|d'|n'|s'|c'|qu'|jusqu'|lorsqu'|puisqu'|aujourd'hui|les|des|une|dans|pour|avec|sans|sur|sous|vers|depuis|cette|cet|ces|tous|toutes|votre|vos|notre|nos)(?:\s|$)|\s+[?!:;»]|«\s+/i;
+    const RX_NON_UI_VALUE = /^(?:\/[a-zA-Z0-9_.-]+\/|[A-Za-z]:\\|https?:\/\/|[\d\s:.,/%+-]+(?:k|kbps|Mo|Go|Ko|Hz|s|min|h)?$)/;
+
+    function checkInvalidTranslation(core, result) {
+        if (/\b(?:undefined|null|NaN)\b/.test(result) && !/\b(?:undefined|null|NaN)\b/.test(core)) {
+            const sig = `${core} => ${result}`;
+            if (!_reportedBugs.has(sig)) {
+                _reportedBugs.add(sig);
+                console.error("[i18n bug] Valeur invalide générée :", { source: core, result });
+            }
+        }
+    }
+
+    function isMediaDataNode(el) {
+        if (!el || el.nodeType !== 1) return false;
+        if (el.closest("[data-i18n-ignore], #modal-filepath, #artist-modal-folder, #modal-lyrics-textarea, .dedup-filepath-box")) {
+            return true;
+        }
+        if (el.closest("#artist-modal-albums, #artist-discography-list")) {
+            return !/^\s*(?:\d{4}\s*•\s*)?\d+\s+pistes?\s*$/i.test(el.textContent || "");
+        }
+        const inMediaList = el.closest("#library-content, #import-history-list, #library-container, #library-list, #history-list, #modal-album-tracks-list, #ytdlp-direct-results, #provider-results-list > div:not(.py-4), #artist-results-list > div[data-artist-idx]");
+        if (inMediaList && !el.closest("button, label, th, h2, h3, h4, summary")) {
+            return true;
+        }
+        return false;
+    }
+
+    function reportMissingIfFrench(raw, el = null, context = "DOM") {
+        if (CURRENT_LANG !== "en" || !raw || typeof raw !== "string") return;
+        const core = raw.trim();
+        if (core.length < 2 || RX_NON_UI_VALUE.test(core)) return;
+        if (el && isMediaDataNode(el)) return;
+        if (!(RX_FR_ACCENTS.test(core) || RX_FR_UI_WORDS.test(core) || RX_FR_GRAMMAR.test(core))) return;
+        if (_reportedMissing.has(core)) return;
+        _reportedMissing.set(core, { context, sample: core });
+        console.error(`[i18n manquant] (${context}) :`, core, el || "");
+    }
+
     function translateText(raw) {
         if (!raw || typeof raw !== "string") return raw;
         if (CURRENT_LANG === "fr") return raw;
@@ -599,17 +941,26 @@
         const core = raw.trim();
         if (!core) return raw;
         if (Object.prototype.hasOwnProperty.call(FR_TO_EN, core)) {
-            return leading + FR_TO_EN[core] + trailing;
+            const out = FR_TO_EN[core];
+            checkInvalidTranslation(core, out);
+            return leading + out + trailing;
         }
         for (const [rx, fn] of REGEX_RULES) {
             const m = core.match(rx);
-            if (m) return leading + fn(...m) + trailing;
+            if (m) {
+                const out = fn(...m);
+                checkInvalidTranslation(core, out);
+                return leading + out + trailing;
+            }
         }
         return raw;
     }
 
     function t(key, vars = null) {
         let out = translateText(key);
+        if (CURRENT_LANG === "en" && out === key) {
+            reportMissingIfFrench(key, null, "t()");
+        }
         if (vars && typeof vars === "object") {
             for (const [k, v] of Object.entries(vars)) {
                 out = out.replaceAll(`{${k}}`, String(v ?? ""));
@@ -619,13 +970,13 @@
     }
 
     const ATTRS_TO_TRANSLATE = ["placeholder", "title", "aria-label"];
-    const SKIP_TAGS = new Set(["SCRIPT", "STYLE", "TEXTAREA", "CODE", "PRE", "SVG", "PATH"]);
+    const SKIP_TAGS = new Set(["SCRIPT", "STYLE", "TEXTAREA", "CODE", "PRE", "SVG", "PATH", "LINE", "CIRCLE", "RECT", "POLYLINE", "POLYGON", "G", "DEFS", "CLIPPATH"]);
     const _trackedTextNodes = new Set();
     const _trackedElements = new Set();
 
     function processElement(el) {
         if (!el || el.nodeType !== 1) return;
-        if (el.tagName !== "TEXTAREA" && SKIP_TAGS.has(el.tagName)) return;
+        if (el.tagName !== "TEXTAREA" && (SKIP_TAGS.has(el.tagName) && el.tagName !== "TEXTAREA")) return;
         let hasAttr = false;
         for (const attr of ATTRS_TO_TRANSLATE) {
             if (!el.hasAttribute(attr)) continue;
@@ -638,6 +989,9 @@
                 el[origKey] = curVal;
             }
             const nextVal = CURRENT_LANG === "fr" ? el[origKey] : translateText(el[origKey]);
+            if (CURRENT_LANG === "en" && nextVal === el[origKey]) {
+                reportMissingIfFrench(el[origKey], el, `attr:${attr}`);
+            }
             if (curVal !== nextVal) el.setAttribute(attr, nextVal);
         }
         if (hasAttr) _trackedElements.add(el);
@@ -650,9 +1004,13 @@
         const cur = node.nodeValue;
         if (!cur || !cur.trim()) return;
         if (node._i18nOrig === undefined) {
+            if (CURRENT_LANG === "en" && isMediaDataNode(parent)) return;
             // Ne mémoriser et traduire que si une traduction existe réellement
             const tr = translateText(cur);
-            if (tr === cur && CURRENT_LANG === "en") return;
+            if (tr === cur && CURRENT_LANG === "en") {
+                reportMissingIfFrench(cur, parent, "text");
+                return;
+            }
             node._i18nOrig = cur;
         } else if (CURRENT_LANG === "en" && cur !== translateText(node._i18nOrig)) {
             node._i18nOrig = cur;
@@ -665,7 +1023,16 @@
     function scanSubtree(root) {
         if (!root) return;
         if (root.nodeType === 1) {
-            if (SKIP_TAGS.has(root.tagName)) return;
+            if ((SKIP_TAGS.has(root.tagName) && root.tagName !== "TEXTAREA")) return;
+            if (root.id === "library-content" || root.id === "import-history-list") {
+                root.querySelectorAll("th, button, label, p, .italic, [title], [placeholder], [aria-label]").forEach((el) => {
+                    processElement(el);
+                    el.childNodes.forEach((c) => {
+                        if (c.nodeType === 3) processTextNode(c);
+                    });
+                });
+                return;
+            }
             processElement(root);
         } else if (root.nodeType === 3) {
             processTextNode(root);
@@ -676,7 +1043,7 @@
             NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
             {
                 acceptNode(node) {
-                    if (node.nodeType === 1 && SKIP_TAGS.has(node.tagName)) {
+                    if (node.nodeType === 1 && (SKIP_TAGS.has(node.tagName) && node.tagName !== "TEXTAREA")) {
                         return NodeFilter.FILTER_REJECT;
                     }
                     return NodeFilter.FILTER_ACCEPT;
@@ -786,7 +1153,14 @@
         setLanguage(CURRENT_LANG === "fr" ? "en" : "fr");
     }
 
-    window.JELLYTAG_I18N = { getLang: () => CURRENT_LANG, setLanguage, toggleLanguage, t, applyI18nDom };
+    window.i18nReport = function () {
+        const missing = Array.from(_reportedMissing.keys());
+        const snippet = missing.map((k) => `        ${JSON.stringify(k)}: "",`).join("\n");
+        console.log(`[i18n] ${missing.length} chaîne(s) manquante(s), ${_reportedBugs.size} bug(s).`);
+        if (snippet) console.log(snippet);
+        return { missing, bugs: Array.from(_reportedBugs) };
+    };
+    window.JELLYTAG_I18N = { getLang: () => CURRENT_LANG, setLanguage, toggleLanguage, t, applyI18nDom, report: window.i18nReport };
     window.t = t;
     window.applyI18nDom = applyI18nDom;
     window.setJellytagLanguage = setLanguage;

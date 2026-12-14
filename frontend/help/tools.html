@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jellytag v10.5 — Outils & Doublons / Tools & Dedup</title>
+    <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+    <link rel="stylesheet" href="/static/styles.css?v=51">
+    <script src="/static/lucide.min.js"></script>
+    <style>
+        html, body { background-color: #090e1a; color: #e2e8f0; font-family: 'Inter', system-ui, -apple-system, sans-serif; color-scheme: dark; }
+        .card-panel { background-color: #111827; border: 1px solid #1e293b; }
+        .card-sub { background-color: #0b1120; border: 1px solid #1e293b; }
+        kbd { background: #1e293b; border: 1px solid #334155; border-radius: 6px; padding: 1px 6px; font-family: ui-monospace, monospace; font-size: 11px; color: #f8fafc; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+    <header id="help-header" class="border-b border-slate-800/80 bg-[#090e1a]/95 backdrop-blur sticky top-0 z-30"></header>
+    <div class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 flex flex-col lg:flex-row gap-6 flex-1">
+        <aside id="help-sidebar" class="hidden lg:block lg:w-64 shrink-0"></aside>
+        <main class="flex-1 min-w-0 space-y-6">
+            <div data-lang="fr" class="space-y-6">
+                <section class="card-panel rounded-2xl p-5 sm:p-6 space-y-3">
+                    <h2 class="text-lg font-bold text-white">Outils, Intégration Jellyfin & Déduplication</h2>
+                    <ul class="text-xs sm:text-sm text-slate-300 space-y-2 list-disc list-inside">
+                        <li><strong class="text-white">Serveur Jellyfin & Audit</strong> : configurez l'URL et la clé API pour recevoir des notifications ciblées (sans déclencher de scan complet qui perturbe Symfonium). Le bouton <strong class="text-white">Vérifier → Résoudre</strong> audite automatiquement la bibliothèque musicale Jellyfin (lecture <code class="text-slate-200">.nfo</code> activée, écriture <code class="text-slate-200">.nfo</code> et <code class="text-slate-200">inotify</code> désactivés, scrapers distants conflictuels désactivés).</li>
+                        <li><strong class="text-white">Cookies YouTube Music & AcoustID</strong> : importez un export Netscape (<code class="text-slate-200">cookies.txt</code>) via la procédure en navigation privée pour débloquer la qualité Premium (<code class="text-slate-200">256 kbps AAC</code>), et renseignez votre clé gratuite AcoustID pour les empreintes audio.</li>
+                        <li><strong class="text-white">Auto-Tag & Auto-LRC de précision</strong> : enrichissement par lots à double verrou (empreinte + texte + durée ±5 s pour Auto-Tag ; artiste + titre + durée ±3 s sur pistes sans paroles uniquement pour Auto-LRC). Lancez toujours <strong class="text-white">Simuler (Aperçu)</strong> avant d'appliquer.</li>
+                        <li><strong class="text-white">Renommage de champs</strong> : remplace en masse un genre, artiste, album, titre ou année avec respect optionnel de la casse.</li>
+                    </ul>
+                </section>
+
+                <section class="card-panel rounded-2xl p-5 sm:p-6 space-y-4">
+                    <h3 class="text-base font-bold text-white flex items-center gap-2"><i data-lucide="copy-check" class="w-4 h-4 text-blue-400"></i> Traitement des doublons plein écran</h3>
+                    <ul class="text-xs sm:text-sm text-slate-300 space-y-2 list-disc list-inside">
+                        <li><strong class="text-white">Cibles & filtres</strong> : compare les <em>Pistes</em>, <em>Albums</em> ou <em>Artistes</em>, avec seuil de similarité, tri, filtre texte (<code class="text-sky-300">"casse"</code> / <code class="text-sky-300">/exact/</code>), option <em>Entre 2 bibliothèques</em> et inclusion des paires ignorées.</li>
+                        <li><strong class="text-white">Badges bibliothèque & protection RO</strong> : lorsque plusieurs bibliothèques existent, chaque carte affiche son nom de bibliothèque — en <span class="text-amber-300">ambre (RO)</span> si en lecture seule. Il est impossible de supprimer ou fusionner un côté RO.</li>
+                        <li><strong class="text-white">Verrouillage strict & grace period 20 s</strong> : chaque action vérifie la signature exacte de la paire affichée. Une suppression peut être annulée pendant <strong class="text-white">20 secondes</strong> (via le toast ou <kbd>↑</kbd>). Passé ce délai, la remontée sur l'élément définitivement supprimé est automatiquement verrouillée.</li>
+                    </ul>
+                    <div class="card-sub rounded-xl p-3.5 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-300">
+                        <div><kbd>←</kbd> Garder la carte A (supprimer B) / Fusionner vers A</div>
+                        <div><kbd>→</kbd> Garder la carte B (supprimer A) / Fusionner vers B</div>
+                        <div><kbd>↓</kbd> Ignorer la paire (ou passer si déjà ignorée)</div>
+                        <div><kbd>↑</kbd> Revenir à la paire précédente (<code class="text-slate-200">n-1</code>) / Annuler</div>
+                        <div><kbd>Échap</kbd> Fermer la modale (bouton <em>Reprendre</em> disponible)</div>
+                    </div>
+                </section>
+            </div>
+
+            <div data-lang="en" class="space-y-6 hidden">
+                <section class="card-panel rounded-2xl p-5 sm:p-6 space-y-3">
+                    <h2 class="text-lg font-bold text-white">Tools, Jellyfin Integration & Deduplication</h2>
+                    <ul class="text-xs sm:text-sm text-slate-300 space-y-2 list-disc list-inside">
+                        <li><strong class="text-white">Jellyfin Server & Audit</strong>: configure URL and API key for targeted refresh notifications (without triggering full scans that disrupt Symfonium). <strong class="text-white">Check → Resolve</strong> automatically audits your Jellyfin music library (enables <code class="text-slate-200">.nfo</code> reading, disables Jellyfin <code class="text-slate-200">.nfo</code> writing, <code class="text-slate-200">inotify</code>, and conflicting remote scrapers).</li>
+                        <li><strong class="text-white">YouTube Music Cookies & AcoustID</strong>: import a Netscape <code class="text-slate-200">cookies.txt</code> via the private-window guide to unlock Premium quality (<code class="text-slate-200">256 kbps AAC</code>), and add your free AcoustID key for audio fingerprinting.</li>
+                        <li><strong class="text-white">Precision Auto-Tag & Auto-LRC</strong>: batch enrichment with dual safety checks (fingerprint + text + duration ±5 s for Auto-Tag; artist + title + duration ±3 s on tracks with no lyrics for Auto-LRC). Always run <strong class="text-white">Dry Run (Preview)</strong> first.</li>
+                        <li><strong class="text-white">Global Field Rename</strong>: bulk replace a genre, artist, album, title, or year with optional case sensitivity.</li>
+                    </ul>
+                </section>
+
+                <section class="card-panel rounded-2xl p-5 sm:p-6 space-y-4">
+                    <h3 class="text-base font-bold text-white flex items-center gap-2"><i data-lucide="copy-check" class="w-4 h-4 text-blue-400"></i> Fullscreen Deduplication</h3>
+                    <ul class="text-xs sm:text-sm text-slate-300 space-y-2 list-disc list-inside">
+                        <li><strong class="text-white">Targets & filters</strong>: compare <em>Tracks</em>, <em>Albums</em>, or <em>Artists</em> with similarity threshold, sorting, text filter (<code class="text-sky-300">"case"</code> / <code class="text-sky-300">/exact/</code>), <em>Cross-library</em> toggle, and ignored pairs toggle.</li>
+                        <li><strong class="text-white">Library & RO badges</strong>: when multiple libraries exist, each card displays its library name — highlighted in <span class="text-amber-300">amber (RO)</span> when read-only. Deleting or merging a RO side is strictly blocked.</li>
+                        <li><strong class="text-white">Strict pair lock & 20 s grace period</strong>: every action verifies the exact signature of the displayed pair. Deletions can be undone within <strong class="text-white">20 seconds</strong> (via toast or <kbd>↑</kbd>). Once expired, stepping back onto permanently deleted items is automatically locked.</li>
+                    </ul>
+                    <div class="card-sub rounded-xl p-3.5 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-300">
+                        <div><kbd>←</kbd> Keep Card A (delete B) / Merge into A</div>
+                        <div><kbd>→</kbd> Keep Card B (delete A) / Merge into B</div>
+                        <div><kbd>↓</kbd> Ignore pair (or skip if already ignored)</div>
+                        <div><kbd>↑</kbd> Step back (<code class="text-slate-200">n-1</code>) / Undo (within 20 s)</div>
+                        <div><kbd>Esc</kbd> Close modal (use <em>Resume</em> anytime)</div>
+                    </div>
+                </section>
+            </div>
+            <div id="help-pager"></div>
+        </main>
+    </div>
+    <script src="/static/help/help.js"></script>
+    <script>buildHelpLayout("tools");</script>
+</body>
+</html>

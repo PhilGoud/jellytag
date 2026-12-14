@@ -272,18 +272,18 @@ function renderYtdlpCookiesStatus(info) {
                 badgeEl.className = "px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30";
                 badgeEl.textContent = `Premium (${maxBr || 256}k)`;
                 detailEl.textContent = `Compte YouTube Music Premium vérifié • Débit max : ${maxBr || 256} kbps AAC`;
-                detailEl.className = "text-[11px] text-emerald-400/90 truncate mt-0.5";
+                detailEl.className = "text-[11px] text-emerald-400/90 whitespace-normal break-words leading-relaxed mt-0.5";
             } else {
                 badgeEl.className = "px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30";
                 badgeEl.textContent = `Compte gratuit (${maxBr || 128}k)`;
                 detailEl.textContent = `Session valide mais compte sans abonnement Premium (plafonné à ${maxBr || 128} kbps)`;
-                detailEl.className = "text-[11px] text-amber-300/90 truncate mt-0.5";
+                detailEl.className = "text-[11px] text-amber-300/90 whitespace-normal break-words leading-relaxed mt-0.5";
             }
         } else {
             badgeEl.className = "px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30";
             badgeEl.textContent = "Valide";
-            detailEl.textContent = info.valid_count ? `${info.valid_count} cookie(s) actif(s)` : "Session YouTube Music active";
-            detailEl.className = "text-[11px] text-emerald-400/90 truncate mt-0.5";
+            detailEl.textContent = info.valid_count ? `${info.valid_count} ${info.valid_count > 1 ? "cookies actifs" : "cookie actif"}` : "Session YouTube Music active";
+            detailEl.className = "text-[11px] text-emerald-400/90 whitespace-normal break-words leading-relaxed mt-0.5";
         }
         if (delBtn) delBtn.classList.remove("hidden");
     } else if (hasFile) {
@@ -291,14 +291,14 @@ function renderYtdlpCookiesStatus(info) {
         badgeEl.textContent = "Invalide";
         detailEl.textContent = info.reason || "Fichier cookies.txt invalide ou expiré.";
         detailEl.title = detailEl.textContent;
-        detailEl.className = "text-[11px] text-rose-300/90 truncate mt-0.5";
+        detailEl.className = "text-[11px] text-rose-300/90 whitespace-normal break-words leading-relaxed mt-0.5";
         if (delBtn) delBtn.classList.remove("hidden");
     } else {
         badgeEl.className = "px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-800 text-slate-400 border border-slate-700";
         badgeEl.textContent = "Absent";
         detailEl.textContent = "Aucun fichier cookies.txt configuré (mode anonyme actif).";
         detailEl.title = "";
-        detailEl.className = "text-[11px] text-slate-400 truncate mt-0.5";
+        detailEl.className = "text-[11px] text-slate-400 whitespace-normal break-words leading-relaxed mt-0.5";
         if (delBtn) delBtn.classList.add("hidden");
     }
 }
@@ -767,7 +767,7 @@ function renderJellyfinLibraryCheck(data) {
                 const dlCount = Array.isArray(s.metadata_downloaders) ? s.metadata_downloaders.length : 0;
                 const imgCount = Array.isArray(s.image_fetchers) ? s.image_fetchers.length : 0;
                 const lrcTxt = s.save_lyrics_into_media_folder === false ? ".lrc désactivé" : ".lrc local OK";
-                return `<div class="text-[10px] font-mono text-emerald-200/80 truncate">Médiathèque "${escapeHtml(s.library)}" : ${escapeHtml(pathStatusTxt)} • ${escapeHtml(nfoTxt)} • ${dlCount} scraper(s) tags • ${imgCount} scraper(s) images • ${escapeHtml(lrcTxt)}</div>`;
+                return `<div class="text-[10px] font-mono text-emerald-200/80 whitespace-normal break-words leading-relaxed">Médiathèque "${escapeHtml(s.library)}" : ${escapeHtml(pathStatusTxt)} • ${escapeHtml(nfoTxt)} • ${dlCount} ${dlCount > 1 ? "scrapers" : "scraper"} tags • ${imgCount} ${imgCount > 1 ? "scrapers" : "scraper"} images • ${escapeHtml(lrcTxt)}</div>`;
             }).join("")
             : "";
 
@@ -814,7 +814,7 @@ async function checkJellyfinLibraryConflicts(silentIfUnconfigured = false) {
         renderJellyfinLibraryCheck(data);
         if (!silentIfUnconfigured) {
             const cLen = Array.isArray(data?.conflicts) ? data.conflicts.length : 0;
-            showInfoToast("Vérification Jellyfin terminée", data.message || `${cLen} conflit(s) détecté(s).`);
+            showInfoToast("Vérification Jellyfin terminée", data.message || `${cLen} ${cLen > 1 ? "conflits détectés" : "conflit détecté"}.`);
         }
     } catch (e) {
         if (!silentIfUnconfigured) {
@@ -844,7 +844,7 @@ async function resolveJellyfinLibraryConflicts() {
         if (remaining === 0) {
             showInfoToast("Conflits résolus", "Les réglages de la bibliothèque musicale Jellyfin ont été mis à jour.");
         } else {
-            showInfoToast("Mise à jour partielle", `${remaining} point(s) nécessitent encore une attention.`);
+            showInfoToast("Mise à jour partielle", `${remaining} ${remaining > 1 ? "points nécessitent" : "point nécessite"} encore une attention.`);
         }
     } catch (e) {
         showErrorToast("Erreur réseau", e?.message || "Impossible de mettre à jour Jellyfin.");
@@ -1442,7 +1442,7 @@ function renderDirectSearchResults() {
     if (!list) return;
 
     if (countEl) {
-        countEl.textContent = `${DIRECT_SEARCH_RESULTS.length} résultat(s)`;
+        countEl.textContent = `${DIRECT_SEARCH_RESULTS.length} ${DIRECT_SEARCH_RESULTS.length > 1 ? "résultats" : "résultat"}`;
     }
     if (!DIRECT_SEARCH_RESULTS.length) {
         list.innerHTML = `<p class="text-xs text-slate-400 py-3">Aucun résultat trouvé.</p>`;

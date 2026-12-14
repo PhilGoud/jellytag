@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jellytag v10.5 — Résolution des problèmes / Troubleshooting</title>
+    <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+    <link rel="stylesheet" href="/static/styles.css?v=51">
+    <script src="/static/lucide.min.js"></script>
+    <style>
+        html, body { background-color: #090e1a; color: #e2e8f0; font-family: 'Inter', system-ui, -apple-system, sans-serif; color-scheme: dark; }
+        .card-panel { background-color: #111827; border: 1px solid #1e293b; }
+        .card-sub { background-color: #0b1120; border: 1px solid #1e293b; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+    <header id="help-header" class="border-b border-slate-800/80 bg-[#090e1a]/95 backdrop-blur sticky top-0 z-30"></header>
+    <div class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 flex flex-col lg:flex-row gap-6 flex-1">
+        <aside id="help-sidebar" class="hidden lg:block lg:w-64 shrink-0"></aside>
+        <main class="flex-1 min-w-0 space-y-6">
+            <div data-lang="fr" class="space-y-4">
+                <div class="card-panel rounded-2xl p-5 sm:p-6">
+                    <h2 class="text-lg font-bold text-white flex items-center gap-2"><i data-lucide="wrench" class="w-5 h-5 text-amber-400"></i> Résolution des problèmes</h2>
+                    <p class="text-xs sm:text-sm text-slate-400 mt-1">Solutions rapides aux incidents les plus fréquents rencontrés à l'utilisation.</p>
+                </div>
+
+                <div class="card-panel rounded-2xl p-5 space-y-2">
+                    <h3 class="text-sm font-bold text-rose-300">1. Erreurs HTTP 403 ou 429 lors des téléchargements YouTube Music</h3>
+                    <p class="text-xs sm:text-sm text-slate-300">Vérifiez que le conteneur <code class="text-sky-300">ytdlp-pot</code> (<code class="text-slate-200">bgutil-ytdlp-pot-provider</code>) est bien démarré et que la variable <code class="text-sky-300">YTDLP_POT_BASE_URL=http://ytdlp-pot:4416</code> est configurée. En cas de limitation temporaire (<code class="text-slate-200">429</code>), la file d'attente applique automatiquement des pauses progressives (1 à 11 min) : laissez-la tourner.</p>
+                </div>
+
+                <div class="card-panel rounded-2xl p-5 space-y-2">
+                    <h3 class="text-sm font-bold text-amber-300">2. Le fichier cookies.txt expire vite ou reste bloqué en 128 kbps</h3>
+                    <p class="text-xs sm:text-sm text-slate-300">YouTube révoque les cookies par rotation en arrière-plan. Suivez exactement la procédure dans <em>Outils → Cookies YouTube Music → Procédure</em> : ouvrez une <strong class="text-white">fenêtre de navigation privée</strong>, connectez-vous à <code class="text-slate-200">music.youtube.com</code>, allez dans le même onglet sur <code class="text-slate-200">youtube.com/robots.txt</code>, exportez au format Netscape, puis <strong class="text-amber-300">fermez immédiatement la fenêtre privée</strong> sans vous déconnecter.</p>
+                </div>
+
+                <div class="card-panel rounded-2xl p-5 space-y-2">
+                    <h3 class="text-sm font-bold text-blue-300">3. Les modifications n'apparaissent pas dans Jellyfin (ou les IDs Symfonium changent)</h3>
+                    <p class="text-xs sm:text-sm text-slate-300">Dans <em>Outils → Serveur Jellyfin</em>, renseignez votre URL + clé API et cliquez sur <strong class="text-white">Vérifier → Résoudre</strong>. Cela désactive la surveillance <code class="text-slate-200">inotify</code> et les scrapers distants sur Jellyfin au profit des notifications API ciblées de Jellytag. Si vos chemins diffèrent entre Jellyfin et Jellytag, Jellytag traduit automatiquement les préfixes (ou montez les mêmes chemins dans <code class="text-slate-200">docker-compose.yml</code>).</p>
+                </div>
+
+                <div class="card-panel rounded-2xl p-5 space-y-2">
+                    <h3 class="text-sm font-bold text-sky-300">4. Boutons grisés ou erreur HTTP 403 lors d'une édition / suppression</h3>
+                    <p class="text-xs sm:text-sm text-slate-300">La piste appartient à une bibliothèque en <strong class="text-amber-300">lecture seule (RO)</strong> (volume Docker monté avec <code class="text-slate-200">:ro</code> ou dossier non inscriptible). Pour autoriser les modifications de tags sans déplacer les fichiers, montez le volume en lecture/écriture et activez plutôt le mode <strong class="text-white">Fixe</strong> (cadenas) dans <em>Fichiers</em>.</p>
+                </div>
+
+                <div class="card-panel rounded-2xl p-5 space-y-2">
+                    <h3 class="text-sm font-bold text-purple-300">5. Durée ou bitrate aberrants sur certains fichiers MP3 / M4A</h3>
+                    <p class="text-xs sm:text-sm text-slate-300">Certains MP3 VBR ont un en-tête Xing manquant ou corrompu. Lancez un scan dans <em>Fichiers</em> en cochant <strong class="text-white">Forcer la revérification complète (Rebuild)</strong> : Jellytag sonde la durée réelle via <code class="text-slate-200">ffmpeg</code> et répare automatiquement les en-têtes VBR et extensions erronées.</p>
+                </div>
+
+                <div class="card-panel rounded-2xl p-5 space-y-2">
+                    <h3 class="text-sm font-bold text-emerald-300">6. Annuler une erreur ou une suppression</h3>
+                    <p class="text-xs sm:text-sm text-slate-300">Dans une modale d'édition, fermez simplement sans cliquer sur <em>Enregistrer</em> pour tout annuler. En déduplication, appuyez sur <code class="text-slate-200">↑</code> ou cliquez sur <strong class="text-white">Annuler</strong> dans la notification pendant la <em>grace period</em> de <strong class="text-white">20 secondes</strong>. Passé ce délai, la suppression est définitive.</p>
+                </div>
+
+                <div class="card-panel rounded-2xl p-5 space-y-2">
+                    <h3 class="text-sm font-bold text-cyan-300">7. Interface figée après une mise à jour ou pochettes absentes</h3>
+                    <p class="text-xs sm:text-sm text-slate-300">Faites un rechargement forcé (<code class="text-slate-200">Ctrl+F5</code> / <code class="text-slate-200">Cmd+Shift+R</code>) pour actualiser le cache du Service Worker PWA. Si l'atlas de miniatures est en cours de reconstruction après un redémarrage, attendez la fin de l'écran de démarrage ou lancez un <em>Rebuild</em> dans <em>Fichiers</em>.</p>
+                </div>
+
+                <div class="card-panel rounded-2xl p-5 space-y-2">
+                    <h3 class="text-sm font-bold text-slate-200">8. Auto-Tag ou Auto-LRC ne retient aucune piste</h3>
+                    <p class="text-xs sm:text-sm text-slate-300">Ces outils utilisent un double verrou strict (score élevé + écart de durée ±5 s / ±3 s) pour éviter les faux positifs. Vérifiez que votre clé <strong class="text-white">AcoustID</strong> est activée et valide (bouton <em>Tester</em> dans <em>Outils</em>), et pour Auto-LRC notez qu'il ne traite que les pistes dépourvues de paroles.</p>
+                </div>
+            </div>
+
+            <div data-lang="en" class="space-y-4 hidden">
+                <div class="card-panel rounded-2xl p-5 sm:p-6">
+                    <h2 class="text-lg font-bold text-white flex items-center gap-2"><i data-lucide="wrench" class="w-5 h-5 text-amber-400"></i> Troubleshooting</h2>
+                    <p class="text-xs sm:text-sm text-slate-400 mt-1">Quick fixes for the most common issues you may encounter.</p>
+                </div>
+
+                <div class="card-panel rounded-2xl p-5 space-y-2">
+                    <h3 class="text-sm font-bold text-rose-300">1. HTTP 403 or 429 errors on YouTube Music downloads</h3>
+                    <p class="text-xs sm:text-sm text-slate-300">Make sure the <code class="text-sky-300">ytdlp-pot</code> (<code class="text-slate-200">bgutil-ytdlp-pot-provider</code>) container is running and <code class="text-sky-300">YTDLP_POT_BASE_URL=http://ytdlp-pot:4416</code> is set. On temporary <code class="text-slate-200">429</code> rate limits, the queue automatically backs off (1 to 11 min) — let it finish.</p>
+                </div>
+
+                <div class="card-panel rounded-2xl p-5 space-y-2">
+                    <h3 class="text-sm font-bold text-amber-300">2. cookies.txt expires quickly or stays at 128 kbps</h3>
+                    <p class="text-xs sm:text-sm text-slate-300">YouTube rotates and invalidates background session cookies. Follow <em>Tools → YouTube Music Cookies → Guide</em> strictly: open a <strong class="text-white">private/incognito window</strong>, log into <code class="text-slate-200">music.youtube.com</code>, open <code class="text-slate-200">youtube.com/robots.txt</code> in the same tab, export in Netscape format, and <strong class="text-amber-300">close the private window immediately</strong> without signing out.</p>
+                </div>
+
+                <div class="card-panel rounded-2xl p-5 space-y-2">
+                    <h3 class="text-sm font-bold text-blue-300">3. Edits not showing in Jellyfin (or Symfonium IDs changing)</h3>
+                    <p class="text-xs sm:text-sm text-slate-300">Under <em>Tools → Jellyfin Server</em>, enter your URL + API key and click <strong class="text-white">Check → Resolve</strong>. This disables <code class="text-slate-200">inotify</code> and conflicting remote scrapers in Jellyfin in favor of Jellytag's targeted API notifications. If paths differ between Jellyfin and Jellytag, Jellytag translates prefixes automatically (or mount identical paths in <code class="text-slate-200">docker-compose.yml</code>).</p>
+                </div>
+
+                <div class="card-panel rounded-2xl p-5 space-y-2">
+                    <h3 class="text-sm font-bold text-sky-300">4. Buttons disabled or HTTP 403 when editing / deleting</h3>
+                    <p class="text-xs sm:text-sm text-slate-300">The track belongs to a <strong class="text-amber-300">Read-Only (RO)</strong> library (Docker volume mounted with <code class="text-slate-200">:ro</code> or non-writable folder). If you want to edit tags in place without moving files, mount it read/write and enable <strong class="text-white">Fixed</strong> mode (lock icon) in <em>Files</em> instead.</p>
+                </div>
+
+                <div class="card-panel rounded-2xl p-5 space-y-2">
+                    <h3 class="text-sm font-bold text-purple-300">5. Wrong duration or bitrate on MP3 / M4A files</h3>
+                    <p class="text-xs sm:text-sm text-slate-300">Some VBR MP3 files have missing or corrupt Xing headers. Run a scan in <em>Files</em> with <strong class="text-white">Force full rebuild</strong> checked: Jellytag probes true duration with <code class="text-slate-200">ffmpeg</code> and automatically repairs broken VBR headers and misnamed extensions.</p>
+                </div>
+
+                <div class="card-panel rounded-2xl p-5 space-y-2">
+                    <h3 class="text-sm font-bold text-emerald-300">6. Undoing a mistake or deletion</h3>
+                    <p class="text-xs sm:text-sm text-slate-300">In any edit modal, simply close without clicking <em>Save</em> to discard draft changes. During deduplication, press <code class="text-slate-200">↑</code> or click <strong class="text-white">Undo</strong> in the toast within the <strong class="text-white">20-second grace period</strong>. After 20 seconds, deletions become permanent.</p>
+                </div>
+
+                <div class="card-panel rounded-2xl p-5 space-y-2">
+                    <h3 class="text-sm font-bold text-cyan-300">7. Stale UI after an update or missing thumbnails</h3>
+                    <p class="text-xs sm:text-sm text-slate-300">Perform a hard refresh (<code class="text-slate-200">Ctrl+F5</code> / <code class="text-slate-200">Cmd+Shift+R</code>) to refresh the PWA Service Worker cache. If cover atlas sheets are rebuilding after startup, wait for the initialization screen to finish or run a <em>Rebuild</em> scan in <em>Files</em>.</p>
+                </div>
+
+                <div class="card-panel rounded-2xl p-5 space-y-2">
+                    <h3 class="text-sm font-bold text-slate-200">8. Auto-Tag or Auto-LRC matches zero tracks</h3>
+                    <p class="text-xs sm:text-sm text-slate-300">Both tools enforce strict double-lock checks (high score + duration tolerance ±5 s / ±3 s) to prevent false positives. Verify your <strong class="text-white">AcoustID</strong> key is enabled and valid (<em>Test</em> button in <em>Tools</em>), and remember Auto-LRC only targets tracks with no existing lyrics.</p>
+                </div>
+            </div>
+            <div id="help-pager"></div>
+        </main>
+    </div>
+    <script src="/static/help/help.js"></script>
+    <script>buildHelpLayout("troubleshooting");</script>
+</body>
+</html>

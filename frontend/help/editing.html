@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jellytag v10.5 — Édition / Editing</title>
+    <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+    <link rel="stylesheet" href="/static/styles.css?v=51">
+    <script src="/static/lucide.min.js"></script>
+    <style>
+        html, body { background-color: #090e1a; color: #e2e8f0; font-family: 'Inter', system-ui, -apple-system, sans-serif; color-scheme: dark; }
+        .card-panel { background-color: #111827; border: 1px solid #1e293b; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+    <header id="help-header" class="border-b border-slate-800/80 bg-[#090e1a]/95 backdrop-blur sticky top-0 z-30"></header>
+    <div class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 flex flex-col lg:flex-row gap-6 flex-1">
+        <aside id="help-sidebar" class="hidden lg:block lg:w-64 shrink-0"></aside>
+        <main class="flex-1 min-w-0 space-y-6">
+            <div data-lang="fr" class="space-y-6">
+                <section class="card-panel rounded-2xl p-5 sm:p-6 space-y-3">
+                    <h2 class="text-lg font-bold text-white">Édition complète, Pochettes, Paroles & Upgrades</h2>
+                    <p class="text-xs sm:text-sm text-slate-300">Toutes les modales fonctionnent en <strong class="text-white">mode brouillon</strong> : fermer sans enregistrer annule toutes les modifications en cours sans toucher au disque.</p>
+                </section>
+
+                <section class="card-panel rounded-2xl p-5 sm:p-6 space-y-3">
+                    <h3 class="text-base font-bold text-white flex items-center gap-2"><i data-lucide="image" class="w-4 h-4 text-pink-400"></i> Gestion avancée des pochettes</h3>
+                    <ul class="text-xs sm:text-sm text-slate-300 space-y-2 list-disc list-inside">
+                        <li><strong class="text-white">Ratio natif</strong> : l'aperçu affiche les vraies proportions pour repérer immédiatement les miniatures 16:9.</li>
+                        <li><strong class="text-white">Rogner & Étirer</strong> : dès qu'une pochette n'est pas carrée, les boutons <strong class="text-amber-300">Rogner</strong> (recadrage carré centré) et <strong class="text-purple-300">Étirer</strong> apparaissent automatiquement.</li>
+                        <li><strong class="text-white">Import & Recherche</strong> : glisser-déposer local ou recherche en ligne (iTunes, Deezer, Cover Art Archive) avec résolution affichée.</li>
+                    </ul>
+                </section>
+
+                <section class="card-panel rounded-2xl p-5 sm:p-6 space-y-3">
+                    <h3 class="text-base font-bold text-white flex items-center gap-2"><i data-lucide="music" class="w-4 h-4 text-blue-400"></i> Modale Piste, BPM, Paroles & Remplacement Audio</h3>
+                    <ul class="text-xs sm:text-sm text-slate-300 space-y-2 list-disc list-inside">
+                        <li><strong class="text-white">Recherches ciblées & globales</strong> : icônes dédiées pour N° de piste, Année, Genre, BPM (calcul audio pour les Smart Mix Jellyfin), Providers texte (iTunes, Deezer, MusicBrainz avec UUIDs) et Empreinte acoustique (AcoustID).</li>
+                        <li><strong class="text-white">Paroles (<code class="text-slate-200">.lrc</code> + tags)</strong> : recherche sur LRCLIB, NetEase et Lyrics.ovh avec score de correspondance et aperçu. À l'enregistrement, Jellytag écrit à la fois le fichier <code class="text-slate-200">.lrc</code> et le tag embarqué (ou supprime les deux si vidé).</li>
+                        <li><strong class="text-white">Remplacement / Upgrade audio</strong> : télécharge une source YouTube Music en temporaire et affiche le double lecteur <strong class="text-white">Actuel vs Nouveau</strong>. À l'enregistrement, ReplayGain, BPM et empreinte sont recalculés automatiquement.</li>
+                    </ul>
+                </section>
+
+                <section class="card-panel rounded-2xl p-5 sm:p-6 space-y-3">
+                    <h3 class="text-base font-bold text-white flex items-center gap-2"><i data-lucide="disc" class="w-4 h-4 text-emerald-400"></i> Modale Album (<code class="text-slate-200">album.nfo</code>) & Artiste</h3>
+                    <ul class="text-xs sm:text-sm text-slate-300 space-y-2 list-disc list-inside">
+                        <li><strong class="text-white">Réconciliation Tracklist</strong> : compare vos pistes locales à la tracklist officielle et propose en un clic <strong class="text-white">Résoudre les conflits</strong> (numérotation), <strong class="text-emerald-300">Tout télécharger</strong> (pistes manquantes) et <strong class="text-cyan-300">Tout upgrader</strong> (bitrates faibles).</li>
+                        <li><strong class="text-white">Note (/10) & Description</strong> : recherche éditoriale ou saisie libre écrite directement dans <code class="text-slate-200">album.nfo</code> pour Jellyfin.</li>
+                        <li><strong class="text-white">Harmonisation des pochettes</strong> : si un album possède plusieurs pochettes différentes, cliquez sur la meilleure pour l'appliquer à toutes les pistes.</li>
+                        <li><strong class="text-white">Fiche Artiste</strong> : gestion de <code class="text-slate-200">folder.jpg</code> et exploration de la discographie en ligne (albums, EPs, singles) pour compléter vos manques.</li>
+                    </ul>
+                </section>
+            </div>
+
+            <div data-lang="en" class="space-y-6 hidden">
+                <section class="card-panel rounded-2xl p-5 sm:p-6 space-y-3">
+                    <h2 class="text-lg font-bold text-white">Full Editing, Artwork, Lyrics & Upgrades</h2>
+                    <p class="text-xs sm:text-sm text-slate-300">All modals run in <strong class="text-white">draft mode</strong>: closing without saving discards pending changes without touching disk.</p>
+                </section>
+
+                <section class="card-panel rounded-2xl p-5 sm:p-6 space-y-3">
+                    <h3 class="text-base font-bold text-white flex items-center gap-2"><i data-lucide="image" class="w-4 h-4 text-pink-400"></i> Advanced Cover Management</h3>
+                    <ul class="text-xs sm:text-sm text-slate-300 space-y-2 list-disc list-inside">
+                        <li><strong class="text-white">Natural aspect ratio</strong>: previews preserve true proportions so 16:9 thumbnails stand out immediately.</li>
+                        <li><strong class="text-white">Crop & Stretch</strong>: whenever an image is non-square, <strong class="text-amber-300">Crop</strong> (centered square crop) and <strong class="text-purple-300">Stretch</strong> appear automatically.</li>
+                        <li><strong class="text-white">Upload & Search</strong>: local drag-and-drop or online lookup (iTunes, Deezer, Cover Art Archive) with dimensions shown.</li>
+                    </ul>
+                </section>
+
+                <section class="card-panel rounded-2xl p-5 sm:p-6 space-y-3">
+                    <h3 class="text-base font-bold text-white flex items-center gap-2"><i data-lucide="music" class="w-4 h-4 text-blue-400"></i> Track, BPM, Lyrics & Audio Replacement Modal</h3>
+                    <ul class="text-xs sm:text-sm text-slate-300 space-y-2 list-disc list-inside">
+                        <li><strong class="text-white">Targeted & global lookups</strong>: dedicated icons for Track #, Year, Genre, BPM (audio detection for Jellyfin Smart Mixes), text providers (iTunes, Deezer, MusicBrainz with UUIDs), and AcoustID fingerprinting.</li>
+                        <li><strong class="text-white">Lyrics (<code class="text-slate-200">.lrc</code> + tags)</strong>: searches LRCLIB, NetEase, and Lyrics.ovh with match scores and preview. Saving writes both the <code class="text-slate-200">.lrc</code> file and embedded tags (or clears both).</li>
+                        <li><strong class="text-white">Audio replacement / upgrade</strong>: stages a YouTube Music download and displays the <strong class="text-white">Current vs New</strong> dual player. Saving automatically recomputes ReplayGain, BPM, and fingerprint.</li>
+                    </ul>
+                </section>
+
+                <section class="card-panel rounded-2xl p-5 sm:p-6 space-y-3">
+                    <h3 class="text-base font-bold text-white flex items-center gap-2"><i data-lucide="disc" class="w-4 h-4 text-emerald-400"></i> Album (<code class="text-slate-200">album.nfo</code>) & Artist Modals</h3>
+                    <ul class="text-xs sm:text-sm text-slate-300 space-y-2 list-disc list-inside">
+                        <li><strong class="text-white">Tracklist reconciliation</strong>: compares local tracks against official tracklists with one-click <strong class="text-white">Resolve conflicts</strong> (track numbering), <strong class="text-emerald-300">Download all</strong> (missing tracks), and <strong class="text-cyan-300">Upgrade all</strong> (low-bitrate tracks).</li>
+                        <li><strong class="text-white">Rating (/10) & Review</strong>: online lookup or custom editorial text saved directly to <code class="text-slate-200">album.nfo</code> for Jellyfin.</li>
+                        <li><strong class="text-white">Cover harmonization</strong>: when an album has multiple cover variants, click the best one to apply it to all tracks.</li>
+                        <li><strong class="text-white">Artist modal</strong>: manage <code class="text-slate-200">folder.jpg</code> and browse online discographies (albums, EPs, singles) to fill gaps.</li>
+                    </ul>
+                </section>
+            </div>
+            <div id="help-pager"></div>
+        </main>
+    </div>
+    <script src="/static/help/help.js"></script>
+    <script>buildHelpLayout("editing");</script>
+</body>
+</html>

@@ -295,7 +295,7 @@ def validate_cookies_file() -> dict:
     if valid_lines == 0:
         reason = "Aucun cookie valide au format Netscape (7 colonnes séparées par tabulations)"
         if expired_lines > 0:
-            reason = f"Tous les cookies du fichier sont expirés ({expired_lines} expiré(s))"
+            reason = f"Tous les cookies du fichier sont expirés ({expired_lines} {'expiré' if expired_lines == 1 else 'expirés'})"
         res = {"valid": False, "reason": reason, "path": found_path}
     elif not has_youtube_domain:
         res = {
@@ -599,7 +599,7 @@ def _extract_info_with_fallback(
                             fmts = info.get("formats") or []
                             _DISABLED_COOKIE_SIG = current_sig
                             _LAST_COOKIE_FAILURE_REASON = "Aucun flux audio avec cookies (vérifie ytdlp-pot ou ré-exporte cookies.txt depuis /robots.txt)"
-                            print(f"[yt-dlp] Aucun flux audio avec cookies ({len(fmts)} format(s)), bascule sans cookies.", flush=True)
+                            print(f"[yt-dlp] Aucun flux audio avec cookies ({len(fmts)} {'format' if len(fmts) == 1 else 'formats'}), bascule sans cookies.", flush=True)
                             continue
                     if isinstance(info, dict):
                         info["_used_cookies"] = bool(use_cookies)
@@ -1098,7 +1098,7 @@ def iter_search_youtube_by_query(query: str, limit: int = 6):
         "type": "progress",
         "step": total_steps,
         "total": total_steps,
-        "message": f"Tri des {len(results)} résultat(s) trouvé(s)...",
+        "message": f"Tri des {len(results)} {'résultat trouvé' if len(results) == 1 else 'résultats trouvés'}...",
     }
 
     results.sort(key=lambda x: (x["score"], x.get("artist_channel_match", False), x["bitrate"]), reverse=True)
@@ -1459,7 +1459,7 @@ def iter_search_youtube_audio(
         "type": "progress",
         "step": total_steps,
         "total": total_steps,
-        "message": f"Tri des {len(results)} source(s) audio trouvée(s)...",
+        "message": f"Tri des {len(results)} {'source audio trouvée' if len(results) == 1 else 'sources audio trouvées'}...",
     }
 
     results.sort(key=lambda x: (x["score"], x.get("artist_channel_match", False), x["bitrate"]), reverse=True)
