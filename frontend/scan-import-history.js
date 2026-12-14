@@ -990,7 +990,11 @@ async function pollStatusOnce() {
                 container.innerHTML = idleHtml;
             }
             const isModalClosed = document.getElementById("tag-modal")?.classList.contains("hidden");
-            const versionChanged = st.library_version && CLIENT_LIBRARY_VERSION && Number(st.library_version) > CLIENT_LIBRARY_VERSION;
+            const scanRunning = Boolean(st.scan && st.scan.running);
+            if (st.library_version && scanRunning) {
+                CLIENT_LIBRARY_VERSION = Number(st.library_version) || CLIENT_LIBRARY_VERSION;
+            }
+            const versionChanged = !scanRunning && st.library_version && CLIENT_LIBRARY_VERSION && Number(st.library_version) > CLIENT_LIBRARY_VERSION;
             if (WAS_TASK_RUNNING || (versionChanged && EDITING_TRACK_ID === null && isModalClosed)) {
                 const finishedImport = WAS_IMPORT_RUNNING;
                 const finishedScan = WAS_SCAN_RUNNING;
@@ -1167,23 +1171,52 @@ async function loadMusicLibrariesUi() {
     } catch (_) {}
 }
 async function addMusicLibrary() {
-    const name = (document.getElementById("new-library-name")?.value || "").trim();
-    const path = (document.getElementById("new-library-path")?.value || "").trim();
-    const is_fixed = Boolean(document.getElementById("new-library-fixed")?.checked);
+    const nameEl = document.getElementById("new-library-name");
+    const pathEl = document.getElementById("new-library-path");
+    const fixedEl = document.getElementById("new-library-fixed");
+    const name = (nameEl?.value || "").trim();
+    const path = (pathEl?.value || "").trim();
+    const is_fixed = Boolean(fixedEl?.checked);
     if (!name || !path) return showErrorToast("Champs requis", "Renseigne un nom et un chemin.");
-    const res = await apiFetch("/api/libraries", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, path, is_default: false, is_fixed }) });
-    if (res.ok) { document.getElementById("new-library-name").value = ""; document.getElementById("new-library-path").value = ""; const cb = document.getElementById("new-library-fixed"); if (cb) cb.checked = false; await loadMusicLibrariesUi(); showInfoToast("Bibliothèque ajoutée", `${name} (${path})`); }
-    else { const e = await res.json().catch(() => ({})); showErrorToast("Ajout impossible", e.detail || res.statusText); }
+
+    const res = await apiFetch("/api/libraries", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, path, is_default: false, is_fixed })
+    });
+    if (res.ok) {
+        if (nameEl) nameEl.value = "";
+        if (pathEl) pathEl.value = "";
+        if (fixedEl) fixedEl.checked = false;
+        await loadMusicLibrariesUi();
+        if (typeof loadLibraryFilterOptions === "function") await loadLibraryFilterOptions();
+        if (typeof pollStatusOnce === "function") await pollStatusOnce();
+        showInfoToast(
+            "Bibliothèque ajoutée",
+            `${name} (${path}) — ajouté, scan initial en cours`
+        );
+    } else {
+        const e = await res.json().catch(() => ({}));
+        showErrorToast("Ajout impossible", e.detail || res.statusText);
+    }
 }
 async function toggleFixedMusicLibrary(id, is_fixed) {
     const res = await apiFetch(`/api/libraries/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ is_fixed }) });
     if (res.ok) { await loadMusicLibrariesUi(); showInfoToast("Mode bibliothèque mis à jour", is_fixed ? "Bibliothèque marquée Fixe" : "Mode Fixe désactivé"); }
 }
 async function deleteMusicLibrary(id, name) {
-    if (!confirm(`Retirer la bibliothèque « ${name} » de Jellytag ?`)) return;
+    const msg = `Retirer la bibliothèque « ${name} » de Jellytag ?\n\nVos fichiers audio et dossiers sur le disque seront conservés intacts ; seules les données associées dans Jellytag (pistes en base, historique d'import/scan) seront supprimées.`;
+    if (!confirm(msg)) return;
     const res = await apiFetch(`/api/libraries/${id}`, { method: "DELETE" });
-    if (res.ok) { await loadMusicLibrariesUi(); await loadTracks(); showInfoToast("Bibliothèque retirée", name); }
-    else { const e = await res.json().catch(() => ({})); showErrorToast("Suppression impossible", e.detail || res.statusText); }
+    if (res.ok) {
+        await loadMusicLibrariesUi();
+        await loadTracks();
+        if (typeof loadImportHistory === "function") await loadImportHistory(true);
+        showInfoToast("Bibliothèque retirée", `${name} — fichiers conservés sur le disque`);
+    } else {
+        const e = await res.json().catch(() => ({}));
+        showErrorToast("Suppression impossible", e.detail || res.statusText);
+    }
 }
 document.addEventListener("DOMContentLoaded", () => setTimeout(loadMusicLibrariesUi, 400));
 

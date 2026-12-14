@@ -916,11 +916,6 @@ class MusicLibraryUpdate(BaseModel):
     is_fixed: Optional[bool] = None
 
 def _sync_libs(db: Session):
-    try:
-        db.execute(text("ALTER TABLE music_libraries ADD COLUMN IF NOT EXISTS is_fixed BOOLEAN DEFAULT FALSE"))
-        db.commit()
-    except Exception:
-        db.rollback()
     rows = db.query(models.MusicLibrary).order_by(models.MusicLibrary.sort_order.asc(), models.MusicLibrary.id.asc()).all()
     app_state.set_music_libraries([{"id": r.id, "name": r.name, "path": r.path, "is_default": r.is_default, "is_fixed": bool(getattr(r, "is_fixed", False)), "sort_order": r.sort_order} for r in rows])
     return rows
@@ -986,7 +981,26 @@ def delete_music_library(library_id: int, user: str = Depends(app_state.verify_t
     if not tgt:
         raise HTTPException(status_code=404, detail="Introuvable.")
     was_d = bool(tgt.is_default)
+    lib_path = (tgt.path or "").rstrip("/")
+    deleted_track_ids = [
+        row[0]
+        for row in db.query(models.TrackCache.id)
+        .filter(models.TrackCache.library_id == library_id)
+        .all()
+    ]
     db.query(models.TrackCache).filter(models.TrackCache.library_id == library_id).delete(synchronize_session=False)
+    if deleted_track_ids:
+        db.query(models.ImportHistory).filter(
+            models.ImportHistory.track_id.in_(deleted_track_ids)
+        ).delete(synchronize_session=False)
+    if lib_path:
+        prefix_like = f"{lib_path}/%"
+        db.query(models.ImportHistory).filter(
+            (models.ImportHistory.filepath == lib_path)
+            | (models.ImportHistory.filepath.like(prefix_like))
+            | (models.ImportHistory.source_path == lib_path)
+            | (models.ImportHistory.source_path.like(prefix_like))
+        ).delete(synchronize_session=False)
     db.delete(tgt)
     db.flush()
     if was_d:
@@ -996,6 +1010,8 @@ def delete_music_library(library_id: int, user: str = Depends(app_state.verify_t
     db.commit()
     _sync_libs(db)
     app_state.invalidate_artist_photos_cache()
+    if hasattr(app_state, "bump_history_version"):
+        app_state.bump_history_version()
     app_state.bump_library_version()
     return list_music_libraries(user=user, db=db)
 
