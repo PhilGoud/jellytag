@@ -16,33 +16,90 @@ let IS_PURGING_UNAVAILABLE_HISTORY = false;
 let HISTORY_REPAIR_CONTEXT = null; // { historyId, title, artist, album_artist, album, track_number, year, genre, inherit_cover_track_id, cover_url }
 let QUEUE_BATCH_PEAK = 0;
 
-async function startScan() {
-    const force = Boolean(document.getElementById("scan-force")?.checked);
-    const organize = true;
+async function confirmScanLibraries(targetLibs, force = false) {
+    const libs = Array.isArray(targetLibs) ? targetLibs : [];
+    const tr = (txt) => (typeof t === "function" ? t(txt) : txt);
+    const hasReadonly = libs.some(l => Boolean(l?.readonly));
+    const hasFixed = libs.some(l => !l?.readonly && Boolean(l?.is_fixed));
+    const hasDefault = libs.some(l => !l?.readonly && !l?.is_fixed);
 
-    const confirmMsg = force
-        ? [
-            "Attention — Rebuild complet activé :",
-            "• La base des pistes sera réindexée et toutes les planches de l'atlas seront régénérées.",
-            "• Les tags, noms de fichiers/dossiers (Title Case + classement Artiste/Album), .lrc, cover.jpg, .nfo et ReplayGain seront mis à jour sur /music.",
-            "• En cas de conflit de fichier à destination, le fichier le plus volumineux est conservé.",
-            "",
-            "Confirmer le lancement du scan complet ?"
-        ].join("\n")
-        : [
-            "Lancer le scan de /music ?",
-            "• Les fichiers et tags sont normalisés (Title Case, tags de tri, ReplayGain, faststart M4A) et rangés dans Artiste/Album/01 - Titre.ext.",
-            "• Les fichiers .lrc, cover.jpg et album.nfo / artist.nfo sont synchronisés et Jellyfin sera notifié à la fin.",
-            "• En cas de conflit de fichier à destination, le fichier le plus volumineux est conservé."
-        ].join("\n");
+    const libsHtml = libs.map(l => {
+        const isRo = Boolean(l?.readonly);
+        const isFx = !isRo && Boolean(l?.is_fixed);
+        const badge = isRo
+            ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sky-500/15 text-sky-300 border border-sky-500/30 shrink-0">ReadOnly</span>`
+            : (isFx
+                ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 shrink-0">${escapeHtml(tr("Fixe"))}</span>`
+                : `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0">${escapeHtml(tr("Par défaut"))}</span>`);
+        return `<div class="flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl bg-[#090e1a] border border-slate-800/90">
+            <div class="min-w-0 flex-1">
+                <div class="text-xs font-semibold text-white truncate">${escapeHtml(l?.name || "Musique")}</div>
+                ${l?.path ? `<div class="text-[11px] font-mono text-slate-400 truncate">${escapeHtml(l.path)}</div>` : ""}
+            </div>${badge}</div>`;
+    }).join("");
 
-    if (!window.confirm(confirmMsg)) {
-        return;
+    const sections = [];
+    if (force) {
+        sections.push(`<div class="rounded-xl bg-purple-500/10 border border-purple-500/30 p-3 space-y-1">
+            <div class="text-[11px] font-semibold text-purple-300 flex items-center gap-1.5"><i data-lucide="rotate-ccw" class="w-3.5 h-3.5 shrink-0"></i><span>${escapeHtml(tr("Rebuild complet activé"))}</span></div>
+            <p class="text-[11px] text-slate-300 leading-relaxed">${escapeHtml(tr("La base des pistes sera entièrement réindexée et toutes les planches de l'atlas seront régénérées."))}</p>
+        </div>`);
+    }
+    if (hasDefault) {
+        sections.push(`<div class="rounded-xl bg-emerald-500/10 border border-emerald-500/25 p-3 space-y-1.5">
+            <div class="text-[11px] font-semibold text-emerald-300 flex items-center gap-1.5"><i data-lucide="folder-sync" class="w-3.5 h-3.5 shrink-0"></i><span>${escapeHtml(tr("Bibliothèques Par défaut"))}</span></div>
+            <ul class="text-[11px] text-slate-300 space-y-1 list-disc list-inside leading-relaxed">
+                <li>${escapeHtml(tr("Normalisation des tags et noms de fichiers (Title Case, classement Artiste/Album/01 - Titre.ext), ReplayGain EBU R128 et faststart M4A."))}</li>
+                <li>${escapeHtml(tr("Synchronisation bidirectionnelle de .lrc, cover.jpg et album.nfo / artist.nfo (le fichier le plus volumineux est conservé en cas de doublon)."))}</li>
+            </ul>
+        </div>`);
+    }
+    if (hasFixed) {
+        sections.push(`<div class="rounded-xl bg-amber-500/10 border border-amber-500/25 p-3 space-y-1.5">
+            <div class="text-[11px] font-semibold text-amber-300 flex items-center gap-1.5"><i data-lucide="lock" class="w-3.5 h-3.5 shrink-0"></i><span>${escapeHtml(tr("Bibliothèques Fixes (cadenas fermé)"))}</span></div>
+            <ul class="text-[11px] text-slate-300 space-y-1 list-disc list-inside leading-relaxed">
+                <li>${escapeHtml(tr("Scan 100 % passif : indexation, durée réelle et empreintes acoustiques uniquement."))}</li>
+                <li>${escapeHtml(tr("Aucun déplacement, renommage ni écriture sur disque (ni tags, ni cover.jpg, folder.jpg, album.nfo, artist.nfo ou .lrc)."))}</li>
+            </ul>
+        </div>`);
+    }
+    if (hasReadonly) {
+        sections.push(`<div class="rounded-xl bg-sky-500/10 border border-sky-500/25 p-3 space-y-1.5">
+            <div class="text-[11px] font-semibold text-sky-300 flex items-center gap-1.5"><i data-lucide="eye" class="w-3.5 h-3.5 shrink-0"></i><span>${escapeHtml(tr("Bibliothèques ReadOnly (:ro)"))}</span></div>
+            <p class="text-[11px] text-slate-300 leading-relaxed">${escapeHtml(tr("Indexation et empreintes acoustiques en lecture seule : toute écriture ou suppression est bloquée."))}</p>
+        </div>`);
     }
 
+    const htmlBody = `
+        <div class="space-y-1.5">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">${escapeHtml(tr("Bibliothèques synchronisées"))} (${libs.length})</div>
+            <div class="space-y-1.5 max-h-40 overflow-y-auto pr-0.5">${libsHtml}</div>
+        </div>
+        <div class="space-y-2">${sections.join("")}</div>
+        <div class="text-[11px] text-slate-400 flex items-center gap-1.5 pt-0.5">
+            <i data-lucide="server" class="w-3.5 h-3.5 text-purple-400 shrink-0"></i>
+            <span>${escapeHtml(tr("Jellyfin sera notifié à la fin du scan si le serveur est lié."))}</span>
+        </div>`;
+
+    return showConfirmModal({
+        title: libs.length === 1 ? `${tr("Scanner la bibliothèque")} « ${libs[0]?.name || "Musique"} »` : tr("Lancer la synchronisation des bibliothèques"),
+        rawMessage: true, message: "", htmlBody,
+        confirmText: tr("Lancer le scan"),
+        variant: force ? "warning" : "primary",
+        icon: force ? "rotate-ccw" : "play",
+        wide: true,
+    });
+}
+
+async function startScan() {
+    const force = Boolean(document.getElementById("scan-force")?.checked);
+    if (typeof ensureMusicLibrariesLoaded === "function") await ensureMusicLibrariesLoaded();
+    const cached = Array.isArray(window.MUSIC_LIBRARIES_CACHE) ? window.MUSIC_LIBRARIES_CACHE : [];
+    const targetLibs = cached.length > 0 ? cached : [{ id: 0, name: "Musique", path: (document.getElementById("music-dir-input")?.value || "/music").trim(), is_fixed: false, readonly: false }];
+    if (!(await confirmScanLibraries(targetLibs, force))) return;
     setButtonLoading("btn-start-scan", true, "Démarrage...");
     try {
-        await apiFetch(`/api/scan?force=${force}&organize=${organize}`, { method: "POST" });
+        await apiFetch(`/api/scan?force=${force}&organize=true`, { method: "POST" });
         await pollStatusOnce();
     } finally {
         setButtonLoading("btn-start-scan", false);
@@ -275,7 +332,8 @@ async function purgeImportHistory() {
         error: "l'historique des échecs",
     };
     const scopeLabel = scopeLabels[IMPORT_HISTORY_SOURCE_FILTER] || `l'historique filtré (${IMPORT_HISTORY_SOURCE_FILTER})`;
-    if (!confirm(`Purger définitivement ${scopeLabel} ?`)) return;
+    const trP = typeof t === "function" ? t : (x) => x;
+    if (!(await showConfirmModal({ title: trP("Purger l'historique"), message: `${trP("Purger définitivement")} ${trP(scopeLabel)} ?`, rawMessage: true, confirmText: trP("Purger"), variant: "danger" }))) return;
 
     setButtonLoading("btn-purge-history", true, "Purge...");
     try {
@@ -1211,8 +1269,8 @@ async function deleteMusicLibrary(id, name) {
     if (libObj && libObj.readonly) {
         return showErrorToast("Suppression interdite", `« ${name} » est montée en lecture seule (:ro).`);
     }
-    const msg = `Retirer la bibliothèque « ${name} » de Jellytag ?\n\nVos fichiers audio et dossiers sur le disque seront conservés intacts ; seules les données associées dans Jellytag (pistes en base, historique d'import/scan) seront supprimées.`;
-    if (!confirm(msg)) return;
+    const trL = typeof t === "function" ? t : (x) => x;
+    if (!(await showConfirmModal({ title: trL("Retirer la bibliothèque"), message: `${trL("Retirer la bibliothèque")} « ${name} » ?`, rawMessage: true, detail: trL("Vos fichiers audio et dossiers sur le disque seront conservés intacts ; seules les données associées dans Jellytag (pistes en base, historique d'import/scan) seront supprimées."), rawDetail: true, confirmText: trL("Retirer"), variant: "danger" }))) return;
     const res = await apiFetch(`/api/libraries/${id}`, { method: "DELETE" });
     if (res.ok) {
         await loadMusicLibrariesUi();
@@ -1229,6 +1287,10 @@ document.addEventListener("DOMContentLoaded", () => setTimeout(loadMusicLibrarie
 
 async function scanSingleLibrary(libId, libName) {
     const force = Boolean(document.getElementById("scan-force")?.checked);
+    if (typeof ensureMusicLibrariesLoaded === "function") await ensureMusicLibrariesLoaded();
+    const cached = Array.isArray(window.MUSIC_LIBRARIES_CACHE) ? window.MUSIC_LIBRARIES_CACHE : [];
+    const found = cached.find(x => Number(x.id) === Number(libId)) || { id: Number(libId), name: libName, path: "", is_fixed: false, readonly: false };
+    if (!(await confirmScanLibraries([found], force))) return;
     await apiFetch(`/api/scan?force=${force}&organize=true&library_id=${Number(libId)}`, { method: "POST" });
     showInfoToast("Scan lancé", `Bibliothèque « ${libName} »`);
     await pollStatusOnce();

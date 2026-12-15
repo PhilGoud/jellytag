@@ -1223,17 +1223,17 @@ async function openTagModal(trackId, options = {}) {
     lucide.createIcons();
 }
 
-function openFilteredTracksModal() {
+async function openFilteredTracksModal() {
     if (!TRACKS_VIEW_LIST.length) return;
-    if (TRACKS_VIEW_LIST.length > 500 && !confirm(`Éditer les ${TRACKS_VIEW_LIST.length} pistes visibles en même temps ?`)) {
+    if (TRACKS_VIEW_LIST.length > 500 && !(await showConfirmModal({ title: "Édition par lot", message: `Éditer les ${TRACKS_VIEW_LIST.length} pistes visibles en même temps ?`, rawMessage: true, confirmText: "Continuer", variant: "warning" }))) {
         return;
     }
     openBatchTracksModal(TRACKS_VIEW_LIST, { source: "tracks" });
 }
 
-function openFilteredAlbumsModal() {
+async function openFilteredAlbumsModal() {
     if (!ALBUMS_VIEW_LIST.length) return;
-    if (ALBUMS_VIEW_LIST.length > 50 && !confirm(`Éditer les ${ALBUMS_VIEW_LIST.length} albums affichés en même temps ?`)) {
+    if (ALBUMS_VIEW_LIST.length > 50 && !(await showConfirmModal({ title: "Édition par lot", message: `Éditer les ${ALBUMS_VIEW_LIST.length} albums affichés en même temps ?`, rawMessage: true, confirmText: "Continuer", variant: "warning" }))) {
         return;
     }
     openAlbumsCollectionModal(ALBUMS_VIEW_LIST);
@@ -2049,7 +2049,7 @@ function closeTagModal(discardStaged = true) {
 async function uploadCoverFileObj(file) {
     if (!file) return;
     if (!file.type.startsWith("image/")) {
-        alert("Veuillez sélectionner ou déposer un fichier image (JPG, PNG, WEBP).");
+        await showAlertModal({ title: "Format non pris en charge", message: "Veuillez sélectionner ou déposer un fichier image (JPG, PNG, WEBP).", variant: "warning" });
         return;
     }
 
@@ -2896,7 +2896,7 @@ async function saveAlbumModal() {
         }
     } else {
         const err = await res.json().catch(() => ({}));
-        alert(`Erreur lors de l'enregistrement de l'album : ${err.detail || res.statusText}`);
+        await showAlertModal({ title: "Erreur d'enregistrement", message: `Erreur lors de l'enregistrement de l'album : ${err.detail || res.statusText}`, rawMessage: true, variant: "danger" });
     }
 }
 
@@ -3008,7 +3008,7 @@ async function saveModalTags() {
         return;
     }
     if (!trackId) {
-        alert("Erreur : aucune piste sélectionnée.");
+        await showAlertModal({ title: "Aucune piste sélectionnée", message: "Erreur : aucune piste sélectionnée.", variant: "warning" });
         return;
     }
     const numTrackId = Number(trackId);
@@ -3141,7 +3141,7 @@ async function saveModalTags() {
                 closeTagModal();
                 await loadTracks();
             }
-            alert(`Erreur lors de l'enregistrement : ${err.detail || res.statusText}`);
+            await showAlertModal({ title: "Erreur d'enregistrement", message: `Erreur lors de l'enregistrement : ${err.detail || res.statusText}`, rawMessage: true, variant: "danger" });
         }
     } finally {
         setButtonLoading("btn-modal-save", false);
@@ -3154,7 +3154,7 @@ async function deleteTrackFromLibrary(trackId, fromModal = false, btnEl = null) 
     const id = Number(trackId);
     const t = ALL_TRACKS.find(x => x.id === id);
     const label = t ? (t.title || t.filename) : `#${id}`;
-    if (!confirm(`Supprimer définitivement "${label}" du dossier Jellyfin ?`)) return;
+    if (!(await showConfirmModal({ title: "Supprimer la piste", message: `Supprimer définitivement "${label}" du dossier ?`, rawMessage: true, confirmText: "Supprimer", variant: "danger" }))) return;
 
     if (fromModal) stopModalAudio();
     if (btnEl) setButtonLoading(btnEl, true, fromModal ? "Suppression..." : null);

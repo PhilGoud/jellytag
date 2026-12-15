@@ -1511,7 +1511,7 @@ async function runPrecisionAutoTag(dryRun = true) {
     const limit = Number(document.getElementById("auto-tag-limit")?.value || 150);
     const onlyMissing = Boolean(document.getElementById("auto-tag-only-missing")?.checked);
 
-    if (!dryRun && !confirm(`Appliquer réellement les tags & UUID MusicBrainz sur un lot max de ${limit} pistes (empreinte ≥ ${minFp}% ET texte ≥ ${minText}%) ?`)) return;
+    if (!dryRun && !(await showConfirmModal({ title: "Appliquer l'Auto-Tag", message: `Appliquer réellement les tags & UUID MusicBrainz sur un lot max de ${limit} pistes (empreinte ≥ ${minFp}% ET texte ≥ ${minText}%) ?`, rawMessage: true, confirmText: "Appliquer", variant: "primary", icon: "sparkles" }))) return;
 
     const res = await apiFetch("/api/tools/auto-tag-fingerprint", {
         method: "POST",
@@ -1537,7 +1537,7 @@ async function runPrecisionAutoLrc(dryRun = true) {
     const limit = Number(document.getElementById("auto-lrc-limit")?.value || 200);
     const syncedOnly = Boolean(document.getElementById("auto-lrc-synced-only")?.checked);
 
-    if (!dryRun && !confirm(`Télécharger et écrire les paroles .lrc uniquement sur un lot max de ${limit} pistes sans aucune parole (score ≥ ${minScore}%, durée ±3s) ?`)) return;
+    if (!dryRun && !(await showConfirmModal({ title: "Télécharger les paroles", message: `Télécharger et écrire les paroles uniquement sur un lot max de ${limit} pistes sans aucune parole (score ≥ ${minScore}%, durée ±3s) ?`, rawMessage: true, confirmText: "Lancer", variant: "primary", icon: "file-text" }))) return;
 
     const res = await apiFetch("/api/tools/auto-lrc", {
         method: "POST",

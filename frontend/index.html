@@ -13,7 +13,7 @@
     <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
     <link rel="apple-touch-icon" sizes="180x180" href="/icon-180.png">
     <link rel="stylesheet" href="/static/styles.css?v=52">
-    <script src="/static/i18n.js?v=39"></script>
+    <script src="/static/i18n.js?v=40"></script>
     <script src="/static/lucide.min.js"></script>
     <script>if (!window.lucide) { var s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/lucide@latest/dist/umd/lucide.min.js"; document.head.appendChild(s); }</script>
     <style>
@@ -1890,14 +1890,14 @@
     <!-- Appels JS -->
     <script src="/static/media-badges.js?v=12"></script>
     <script src="/static/auth-navigation.js?v=13"></script>
-    <script src="/static/scan-import-history.js?v=18"></script>
-    <script src="/static/ytdlp-direct.js?v=14"></script>
-    <script src="/static/duplicates.js?v=23"></script>
-    <script src="/static/artist-modal.js?v=13"></script>
+    <script src="/static/scan-import-history.js?v=19"></script>
+    <script src="/static/ytdlp-direct.js?v=15"></script>
+    <script src="/static/duplicates.js?v=24"></script>
+    <script src="/static/artist-modal.js?v=14"></script>
     <script src="/static/autocomplete-rename.js?v=13"></script>
     <script src="/static/library-view.js?v=13"></script>
     <script src="/static/modal-providers.js?v=13"></script>
-    <script src="/static/tag-modal.js?v=13"></script>
+    <script src="/static/tag-modal.js?v=14"></script>
     <script src="/static/app.js?v=12"></script>
 
 
@@ -1920,6 +1920,35 @@
     <div id="dedup-fullscreen-body" class="flex-1 min-h-0 overflow-y-auto lg:overflow-hidden px-3 sm:px-6 py-1.5 sm:py-3 max-w-6xl w-full mx-auto flex flex-col"></div>
 </div>
 
+
+<div id="app-dialog-modal" class="fixed inset-0 z-[80] hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm" onclick="if (event.target === this) closeAppDialog(false)">
+    <div id="app-dialog-card" role="dialog" aria-modal="true" aria-labelledby="app-dialog-title"
+        class="w-full max-w-lg rounded-2xl bg-[#0f172a] border border-slate-700/80 shadow-2xl overflow-hidden flex flex-col max-h-[88vh]">
+        <div class="flex items-center justify-between gap-3 px-4 py-3.5 sm:px-5 border-b border-slate-800 bg-[#0b1120] shrink-0">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div id="app-dialog-icon-wrap" class="w-8 h-8 rounded-xl bg-blue-500/15 border border-blue-500/30 text-blue-400 flex items-center justify-center shrink-0">
+                    <i id="app-dialog-icon" data-lucide="info" class="w-4 h-4"></i>
+                </div>
+                <h3 id="app-dialog-title" class="text-sm sm:text-base font-semibold text-white truncate">Confirmation</h3>
+            </div>
+            <button type="button" id="app-dialog-close-btn" onclick="closeAppDialog(false)" title="Fermer (Échap)"
+                class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white border border-slate-700/80 transition shrink-0">
+                <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+        </div>
+        <div class="px-4 py-4 sm:px-5 overflow-y-auto space-y-3 text-xs sm:text-sm text-slate-300 leading-relaxed">
+            <p id="app-dialog-message" class="whitespace-pre-line text-slate-200"></p>
+            <p id="app-dialog-detail" class="hidden whitespace-pre-line text-xs text-slate-400"></p>
+            <div id="app-dialog-html" class="hidden space-y-2.5"></div>
+        </div>
+        <div class="flex items-center justify-end gap-2.5 px-4 py-3 sm:px-5 border-t border-slate-800 bg-[#0b1120]/80 shrink-0">
+            <button type="button" id="app-dialog-cancel-btn" onclick="closeAppDialog(false)"
+                class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium transition">Annuler</button>
+            <button type="button" id="app-dialog-confirm-btn" onclick="closeAppDialog(true)"
+                class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition shadow-sm">Confirmer</button>
+        </div>
+    </div>
+</div>
 
 <div id="help-fullscreen-modal" class="fixed inset-0 z-[65] hidden w-full h-full overflow-hidden overscroll-none bg-[#060a13]/95 backdrop-blur-md flex-col">
     <div class="flex items-center justify-between gap-3 px-4 sm:px-6 py-3 border-b border-slate-800 bg-[#0b1120] shrink-0">
@@ -2005,6 +2034,97 @@ function toggleHelpModalLang() {
 window.openHelpModal = openHelpModal;
 window.closeHelpModal = closeHelpModal;
 window.toggleHelpModalLang = toggleHelpModalLang;
+let _APP_DIALOG_RESOLVER = null;
+let _APP_DIALOG_PREV_FOCUS = null;
+
+function openAppDialog(options = {}) {
+    const modal = document.getElementById("app-dialog-modal");
+    const card = document.getElementById("app-dialog-card");
+    const titleEl = document.getElementById("app-dialog-title");
+    const msgEl = document.getElementById("app-dialog-message");
+    const detailEl = document.getElementById("app-dialog-detail");
+    const htmlEl = document.getElementById("app-dialog-html");
+    const cancelBtn = document.getElementById("app-dialog-cancel-btn");
+    const confirmBtn = document.getElementById("app-dialog-confirm-btn");
+    const iconWrap = document.getElementById("app-dialog-icon-wrap");
+    const iconEl = document.getElementById("app-dialog-icon");
+    if (!modal || !titleEl || !msgEl || !confirmBtn) return Promise.resolve(false);
+    if (_APP_DIALOG_RESOLVER) { try { _APP_DIALOG_RESOLVER(false); } catch (_) {} _APP_DIALOG_RESOLVER = null; }
+
+    const variant = options.variant || "primary";
+    const showCancel = options.showCancel !== false;
+    const tr = (txt) => (typeof t === "function" ? t(txt) : txt);
+    const styles = {
+        primary: { wrap: "w-8 h-8 rounded-xl bg-blue-500/15 border border-blue-500/30 text-blue-400 flex items-center justify-center shrink-0", icon: options.icon || "scan-search", btn: "px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition shadow-sm" },
+        danger: { wrap: "w-8 h-8 rounded-xl bg-red-500/15 border border-red-500/30 text-red-400 flex items-center justify-center shrink-0", icon: options.icon || "trash-2", btn: "px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-semibold transition shadow-sm" },
+        warning: { wrap: "w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center shrink-0", icon: options.icon || "alert-triangle", btn: "px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold transition shadow-sm" },
+        info: { wrap: "w-8 h-8 rounded-xl bg-sky-500/15 border border-sky-500/30 text-sky-400 flex items-center justify-center shrink-0", icon: options.icon || "info", btn: "px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition shadow-sm" },
+    };
+    const st = styles[variant] || styles.primary;
+    if (card) { card.classList.toggle("max-w-xl", Boolean(options.wide)); card.classList.toggle("max-w-lg", !options.wide); }
+    if (iconWrap) iconWrap.className = st.wrap;
+    if (iconEl) iconEl.setAttribute("data-lucide", st.icon);
+    titleEl.textContent = tr(options.title || (showCancel ? "Confirmation" : "Information"));
+
+    const msgText = String(options.message || "").trim();
+    msgEl.textContent = msgText ? (options.rawMessage ? msgText : tr(msgText)) : "";
+    msgEl.classList.toggle("hidden", !msgText);
+
+    if (detailEl) {
+        const detText = String(options.detail || "").trim();
+        detailEl.textContent = detText ? (options.rawDetail ? detText : tr(detText)) : "";
+        detailEl.classList.toggle("hidden", !detText);
+    }
+    if (htmlEl) {
+        htmlEl.innerHTML = options.htmlBody || "";
+        htmlEl.classList.toggle("hidden", !options.htmlBody);
+    }
+    if (cancelBtn) {
+        cancelBtn.textContent = tr(options.cancelText || "Annuler");
+        cancelBtn.classList.toggle("hidden", !showCancel);
+    }
+    confirmBtn.className = st.btn;
+    confirmBtn.textContent = tr(options.confirmText || (showCancel ? "Confirmer" : "OK"));
+
+    _APP_DIALOG_PREV_FOCUS = document.activeElement;
+    modal.classList.remove("hidden");
+    modal.classList.add("flex");
+    if (typeof lucide !== "undefined") lucide.createIcons();
+    requestAnimationFrame(() => confirmBtn.focus());
+    return new Promise((resolve) => { _APP_DIALOG_RESOLVER = resolve; });
+}
+
+function closeAppDialog(result = false) {
+    const modal = document.getElementById("app-dialog-modal");
+    if (modal) { modal.classList.add("hidden"); modal.classList.remove("flex"); }
+    const resolver = _APP_DIALOG_RESOLVER;
+    _APP_DIALOG_RESOLVER = null;
+    if (_APP_DIALOG_PREV_FOCUS && typeof _APP_DIALOG_PREV_FOCUS.focus === "function") {
+        try { _APP_DIALOG_PREV_FOCUS.focus(); } catch (_) {}
+    }
+    _APP_DIALOG_PREV_FOCUS = null;
+    if (resolver) resolver(Boolean(result));
+}
+
+function showConfirmModal(options = {}) { return openAppDialog({ ...options, showCancel: true }); }
+function showAlertModal(options = {}) {
+    const opts = typeof options === "string" ? { message: options } : options;
+    return openAppDialog({ variant: "warning", icon: "alert-circle", title: "Attention", confirmText: "OK", ...opts, showCancel: false });
+}
+window.openAppDialog = openAppDialog;
+window.closeAppDialog = closeAppDialog;
+window.showConfirmModal = showConfirmModal;
+window.showAlertModal = showAlertModal;
+
+document.addEventListener("keydown", (e) => {
+    const dlg = document.getElementById("app-dialog-modal");
+    if (!dlg || dlg.classList.contains("hidden")) return;
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeAppDialog(false); }
+    else if (e.key === "Enter" && document.activeElement?.id !== "app-dialog-cancel-btn" && document.activeElement?.id !== "app-dialog-close-btn") {
+        e.preventDefault(); e.stopPropagation(); closeAppDialog(true);
+    }
+}, true);
+
 document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
         const m = document.getElementById("help-fullscreen-modal");

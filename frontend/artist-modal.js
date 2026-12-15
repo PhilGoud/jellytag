@@ -224,7 +224,7 @@ function removeArtistModalPhoto() {
 function handleArtistDroppedOrPickedFile(file) {
     if (!file) return;
     if (!file.type.startsWith("image/")) {
-        alert("Veuillez sélectionner ou déposer un fichier image (JPG, PNG, WEBP).");
+        showAlertModal({ title: "Format non pris en charge", message: "Veuillez sélectionner ou déposer un fichier image (JPG, PNG, WEBP).", variant: "warning" });
         return;
     }
     ARTIST_UPLOADED_FILE = file;
@@ -587,7 +587,7 @@ async function saveArtistModalPhoto() {
         }
     } else {
         const err = await res.json().catch(() => ({}));
-        alert(`Erreur lors de l'enregistrement de la photo : ${err.detail || res.statusText}`);
+        await showAlertModal({ title: "Erreur d'enregistrement", message: `Erreur lors de l'enregistrement de la photo : ${err.detail || res.statusText}`, rawMessage: true, variant: "danger" });
     }
 }
 

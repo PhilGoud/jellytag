@@ -389,7 +389,7 @@ async function uploadYtdlpCookiesFile() {
 }
 
 async function deleteYtdlpCookiesFile() {
-    if (!confirm("Supprimer le fichier cookies.txt enregistré ?")) return;
+    if (!(await showConfirmModal({ title: "Supprimer cookies.txt", message: "Supprimer le fichier cookies.txt enregistré ?", confirmText: "Supprimer", variant: "danger" }))) return;
     try {
         const res = await apiFetch("/api/ytdlp/cookies", { method: "DELETE" });
         if (res.ok) {
@@ -541,7 +541,7 @@ async function toggleAcoustIdEnabled(checked) {
 }
 
 async function clearAcoustIdSettings() {
-    if (!confirm("Supprimer la clé API AcoustID enregistrée en base ?")) return;
+    if (!(await showConfirmModal({ title: "Supprimer la clé AcoustID", message: "Supprimer la clé API AcoustID enregistrée en base ?", confirmText: "Supprimer", variant: "danger" }))) return;
     try {
         const res = await apiFetch("/api/settings/acoustid", {
             method: "POST",
@@ -828,7 +828,7 @@ async function checkJellyfinLibraryConflicts(silentIfUnconfigured = false) {
 }
 
 async function resolveJellyfinLibraryConflicts() {
-    if (!confirm("Appliquer les réglages recommandés sur la bibliothèque musicale Jellyfin (métadonnées locales activées, téléchargeurs distants désactivés) ?")) {
+    if (!(await showConfirmModal({ title: "Configurer Jellyfin", message: "Appliquer les réglages recommandés sur la bibliothèque musicale Jellyfin (métadonnées locales activées, téléchargeurs distants désactivés) ?", confirmText: "Appliquer", variant: "primary", icon: "server" }))) {
         return;
     }
     setButtonLoading("btn-resolve-jellyfin-library", true, "Résolution...");
@@ -854,7 +854,7 @@ async function resolveJellyfinLibraryConflicts() {
 }
 
 async function clearJellyfinSettings() {
-    if (!confirm("Supprimer la configuration Jellyfin enregistrée en base ?")) return;
+    if (!(await showConfirmModal({ title: "Supprimer la configuration Jellyfin", message: "Supprimer la configuration Jellyfin enregistrée en base ?", confirmText: "Supprimer", variant: "danger" }))) return;
     try {
         const res = await apiFetch("/api/settings/jellyfin", {
             method: "POST",
