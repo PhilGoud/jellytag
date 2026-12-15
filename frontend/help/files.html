@@ -20,11 +20,63 @@
             <div data-lang="fr" class="space-y-6">
                 <section class="card-panel rounded-2xl p-5 sm:p-6 space-y-3">
                     <h2 class="text-lg font-bold text-white">Fichiers : Multi-bibliothèques, Scan, Import & YT Music</h2>
-                    <ul class="text-xs sm:text-sm text-slate-300 space-y-2 list-disc list-inside">
-                        <li><strong class="text-white">Multi-bibliothèques</strong> : ajoutez autant de dossiers racines que nécessaire (ex: <em>Musique</em>, <em>FLAC</em>, <em>Compilations</em>), renommez-les au clic et lancez des scans ciblés par bibliothèque.</li>
-                        <li><strong class="text-amber-300">Mode Fixe (cadenas)</strong> : verrouille les chemins et noms de fichiers. Aucun déplacement, renommage ni écriture automatique lors des scans (pas de Title Case, <code class="text-slate-200">faststart</code>, ReplayGain, <code class="text-slate-200">cover.jpg</code>, <code class="text-slate-200">folder.jpg</code> ni <code class="text-slate-200">album.nfo</code> partagé) ; les éditions manuelles écrivent tags et pochettes uniquement dans les métadonnées embarquées sur place, sans nettoyer de dossiers.</li>
-                        <li><strong class="text-sky-300">Mode ReadOnly</strong> : pour les volumes montés en <code class="text-slate-200">:ro</code>. Indexation et comparaison autorisées, toute écriture/suppression est bloquée.</li>
-                    </ul>
+                    <p class="text-xs sm:text-sm text-slate-300">Ajoutez autant de dossiers racines que nécessaire (ex: <em>Musique</em>, <em>FLAC</em>, <em>Compilations</em>), renommez-les au clic et choisissez le mode adapté à chaque bibliothèque :</p>
+                    <div class="overflow-x-auto rounded-xl border border-slate-800">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead>
+                                <tr class="bg-[#0b1120] text-slate-300 border-b border-slate-800">
+                                    <th class="px-3 py-2.5 font-semibold">Comportement</th>
+                                    <th class="px-3 py-2.5 font-semibold text-emerald-400">Standard (Non fixe)</th>
+                                    <th class="px-3 py-2.5 font-semibold text-amber-300">Fixe (Cadenas)</th>
+                                    <th class="px-3 py-2.5 font-semibold text-sky-300">ReadOnly (<code class="text-sky-200">:ro</code>)</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-800/80 text-slate-300">
+                                <tr>
+                                    <td class="px-3 py-2 font-medium text-white">Chemins & noms de fichiers</td>
+                                    <td class="px-3 py-2">Réorganisés (<code class="text-slate-200">Artiste/Album/01 - Titre.ext</code>, Title Case)</td>
+                                    <td class="px-3 py-2">Verrouillés (aucun déplacement ni renommage)</td>
+                                    <td class="px-3 py-2">Verrouillés (lecture seule)</td>
+                                </tr>
+                                <tr>
+                                    <td class="px-3 py-2 font-medium text-white">Scan automatique</td>
+                                    <td class="px-3 py-2">Réécrit tags, <code class="text-slate-200">faststart</code>, ReplayGain, BPM et empreintes</td>
+                                    <td class="px-3 py-2">Indexation & empreintes uniquement (zéro écriture disque)</td>
+                                    <td class="px-3 py-2">Indexation & empreintes uniquement (zéro écriture disque)</td>
+                                </tr>
+                                <tr>
+                                    <td class="px-3 py-2 font-medium text-white">Édition manuelle (tags & <code class="text-slate-200">.lrc</code>)</td>
+                                    <td class="px-3 py-2">Autorisée (tags + <code class="text-slate-200">.lrc</code> + renommage si besoin)</td>
+                                    <td class="px-3 py-2">Autorisée sur place (tags + <code class="text-slate-200">.lrc</code>, chemin inchangé)</td>
+                                    <td class="px-3 py-2">Bloquée (HTTP 403)</td>
+                                </tr>
+                                <tr>
+                                    <td class="px-3 py-2 font-medium text-white">Pochettes (<code class="text-slate-200">cover.jpg</code> / tags)</td>
+                                    <td class="px-3 py-2">Tags embarqués + <code class="text-slate-200">cover.jpg</code> dans le dossier</td>
+                                    <td class="px-3 py-2">Tags embarqués uniquement (pas de <code class="text-slate-200">cover.jpg</code> partagé)</td>
+                                    <td class="px-3 py-2">Bloquées</td>
+                                </tr>
+                                <tr>
+                                    <td class="px-3 py-2 font-medium text-white">Fichiers NFO & photo artiste</td>
+                                    <td class="px-3 py-2"><code class="text-slate-200">album.nfo</code>, <code class="text-slate-200">artist.nfo</code> et <code class="text-slate-200">folder.jpg</code> générés</td>
+                                    <td class="px-3 py-2">Désactivés en dossier mixte ou sans album</td>
+                                    <td class="px-3 py-2">Bloqués</td>
+                                </tr>
+                                <tr>
+                                    <td class="px-3 py-2 font-medium text-white">Remplacement audio (YT / upgrade)</td>
+                                    <td class="px-3 py-2">Autorisé (conversion <code class="text-slate-200">.m4a</code> si nécessaire)</td>
+                                    <td class="px-3 py-2">Sur place en conservant l'extension d'origine</td>
+                                    <td class="px-3 py-2">Bloqué</td>
+                                </tr>
+                                <tr>
+                                    <td class="px-3 py-2 font-medium text-white">Suppression & dossiers vides</td>
+                                    <td class="px-3 py-2">Supprime la piste et nettoie les dossiers orphelins</td>
+                                    <td class="px-3 py-2">Supprime uniquement la piste (dossiers/annexes conservés)</td>
+                                    <td class="px-3 py-2">Bloquée</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
                 </section>
 
                 <section class="card-panel rounded-2xl p-5 sm:p-6 space-y-3">
@@ -52,11 +104,63 @@
             <div data-lang="en" class="space-y-6 hidden">
                 <section class="card-panel rounded-2xl p-5 sm:p-6 space-y-3">
                     <h2 class="text-lg font-bold text-white">Files: Multi-Libraries, Scan, Import & YT Music</h2>
-                    <ul class="text-xs sm:text-sm text-slate-300 space-y-2 list-disc list-inside">
-                        <li><strong class="text-white">Multi-libraries</strong>: register as many root folders as needed (e.g., <em>Music</em>, <em>FLAC</em>, <em>Compilations</em>), rename inline by clicking the name, and run library-scoped scans.</li>
-                        <li><strong class="text-amber-300">Fixed mode (lock)</strong>: locks file paths and filenames. No moving, renaming, or automatic writes during scans (no Title Case, <code class="text-slate-200">faststart</code>, ReplayGain, <code class="text-slate-200">cover.jpg</code>, <code class="text-slate-200">folder.jpg</code>, or shared <code class="text-slate-200">album.nfo</code>); manual edits write tags and cover art strictly inside embedded file metadata in place without cleaning folders.</li>
-                        <li><strong class="text-sky-300">ReadOnly mode</strong>: for volumes mounted with <code class="text-slate-200">:ro</code>. Indexing and comparison work normally while all writes and deletions are blocked.</li>
-                    </ul>
+                    <p class="text-xs sm:text-sm text-slate-300">Register as many root folders as needed (e.g., <em>Music</em>, <em>FLAC</em>, <em>Compilations</em>), rename inline by clicking the name, and choose the right mode for each library:</p>
+                    <div class="overflow-x-auto rounded-xl border border-slate-800">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead>
+                                <tr class="bg-[#0b1120] text-slate-300 border-b border-slate-800">
+                                    <th class="px-3 py-2.5 font-semibold">Behavior</th>
+                                    <th class="px-3 py-2.5 font-semibold text-emerald-400">Standard (Non-Fixed)</th>
+                                    <th class="px-3 py-2.5 font-semibold text-amber-300">Fixed (Lock)</th>
+                                    <th class="px-3 py-2.5 font-semibold text-sky-300">ReadOnly (<code class="text-sky-200">:ro</code>)</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-800/80 text-slate-300">
+                                <tr>
+                                    <td class="px-3 py-2 font-medium text-white">File paths & filenames</td>
+                                    <td class="px-3 py-2">Organized (<code class="text-slate-200">Artist/Album/01 - Title.ext</code>, Title Case)</td>
+                                    <td class="px-3 py-2">Locked (never moved or renamed)</td>
+                                    <td class="px-3 py-2">Locked (read-only)</td>
+                                </tr>
+                                <tr>
+                                    <td class="px-3 py-2 font-medium text-white">Automatic scan</td>
+                                    <td class="px-3 py-2">Writes tags, <code class="text-slate-200">faststart</code>, ReplayGain, BPM & fingerprints</td>
+                                    <td class="px-3 py-2">Indexing & fingerprints only (zero disk writes)</td>
+                                    <td class="px-3 py-2">Indexing & fingerprints only (zero disk writes)</td>
+                                </tr>
+                                <tr>
+                                    <td class="px-3 py-2 font-medium text-white">Manual editing (tags & <code class="text-slate-200">.lrc</code>)</td>
+                                    <td class="px-3 py-2">Allowed (tags + <code class="text-slate-200">.lrc</code> + file rename if needed)</td>
+                                    <td class="px-3 py-2">Allowed in place (tags + <code class="text-slate-200">.lrc</code>, path unchanged)</td>
+                                    <td class="px-3 py-2">Blocked (HTTP 403)</td>
+                                </tr>
+                                <tr>
+                                    <td class="px-3 py-2 font-medium text-white">Cover art (<code class="text-slate-200">cover.jpg</code> / tags)</td>
+                                    <td class="px-3 py-2">Embedded tags + <code class="text-slate-200">cover.jpg</code> in folder</td>
+                                    <td class="px-3 py-2">Embedded tags only (no shared <code class="text-slate-200">cover.jpg</code>)</td>
+                                    <td class="px-3 py-2">Blocked</td>
+                                </tr>
+                                <tr>
+                                    <td class="px-3 py-2 font-medium text-white">NFO files & artist photo</td>
+                                    <td class="px-3 py-2"><code class="text-slate-200">album.nfo</code>, <code class="text-slate-200">artist.nfo</code> & <code class="text-slate-200">folder.jpg</code> generated</td>
+                                    <td class="px-3 py-2">Disabled in mixed or untagged-album folders</td>
+                                    <td class="px-3 py-2">Blocked</td>
+                                </tr>
+                                <tr>
+                                    <td class="px-3 py-2 font-medium text-white">Audio replacement (YT / upgrade)</td>
+                                    <td class="px-3 py-2">Allowed (converts to <code class="text-slate-200">.m4a</code> if needed)</td>
+                                    <td class="px-3 py-2">In place preserving original file extension</td>
+                                    <td class="px-3 py-2">Blocked</td>
+                                </tr>
+                                <tr>
+                                    <td class="px-3 py-2 font-medium text-white">Deletion & empty folders</td>
+                                    <td class="px-3 py-2">Deletes track and cleans up orphan folders</td>
+                                    <td class="px-3 py-2">Deletes track only (folders & sidecars kept)</td>
+                                    <td class="px-3 py-2">Blocked</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
                 </section>
 
                 <section class="card-panel rounded-2xl p-5 sm:p-6 space-y-3">
