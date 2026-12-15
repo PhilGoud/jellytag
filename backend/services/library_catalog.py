@@ -264,6 +264,10 @@ def _reconcile_disk_lrc_flags(db: Session, db_tracks: list[models.TrackCache]) -
                     else:
                         dirty = True
 
+        from .. import state as _app_state_cat
+        if _app_state_cat.is_fixed_library_path(album_dir):
+            continue
+
         try:
             entries = os.listdir(album_dir)
         except OSError:

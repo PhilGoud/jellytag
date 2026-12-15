@@ -1226,7 +1226,7 @@ def is_m4a_faststart(filepath: str) -> bool:
 
 def ensure_m4a_faststart(filepath: str) -> bool:
     """Déplace l'atome moov en tête des fichiers M4A/MP4 sans réencodage en préservant pochette et paroles."""
-    if not filepath or not os.path.isfile(filepath):
+    if not filepath or not os.path.isfile(filepath) or _is_path_readonly(filepath) or _is_fixed_library_path(filepath):
         return False
     ext = os.path.splitext(filepath)[1].lower()
     if ext not in (".m4a", ".mp4"):
@@ -1236,7 +1236,7 @@ def ensure_m4a_faststart(filepath: str) -> bool:
 
     cov_bytes, cov_mime = _extract_embedded_cover_only(filepath)
     emb_lyrics = extract_embedded_lyrics(filepath)
-    tmp_path = f"{os.path.splitext(filepath)[0]}.faststart_{os.getpid()}{ext}"
+    tmp_path = os.path.join("/tmp", f"jellytag_faststart_{os.getpid()}_{os.path.basename(filepath)}")
     try:
         proc = subprocess.run(
             [
@@ -1252,7 +1252,7 @@ def ensure_m4a_faststart(filepath: str) -> bool:
         )
         if proc.returncode != 0 or not os.path.isfile(tmp_path) or os.path.getsize(tmp_path) <= 0:
             return False
-        os.replace(tmp_path, filepath)
+        shutil.move(tmp_path, filepath)
         if cov_bytes:
             cov_bytes, _ = normalize_cover_to_jpeg(cov_bytes, cov_mime)
             audio = MP4(filepath)
@@ -1390,23 +1390,7 @@ def extract_cover_bytes(filepath: str) -> tuple[bytes | None, str]:
         return emb_data, emb_mime
 
     if _is_fixed_library_path(filepath):
-        own_album = normalize_album_name(_read_audio_text_tags(filepath).get("album") or "").lower()
-        if not own_album:
-            return None, "image/jpeg"
-        album_dir = os.path.dirname(filepath)
-        if os.path.isdir(album_dir):
-            try:
-                for fn in os.listdir(album_dir):
-                    if not fn.lower().endswith(AUDIO_EXTS):
-                        continue
-                    sib_fp = os.path.join(album_dir, fn)
-                    if os.path.abspath(sib_fp) == os.path.abspath(filepath) or not os.path.isfile(sib_fp):
-                        continue
-                    sib_alb = normalize_album_name(_read_audio_text_tags(sib_fp).get("album") or "").lower()
-                    if sib_alb != own_album:
-                        return None, "image/jpeg"
-            except OSError:
-                return None, "image/jpeg"
+        return None, "image/jpeg"
 
     # Fallback Jellyfin : pochette dans le dossier de l'album
     folder_cover = find_folder_cover(os.path.dirname(filepath))
@@ -1672,7 +1656,7 @@ def get_tags(filepath: str) -> dict:
             pass
 
     album_dir = os.path.dirname(filepath)
-    tags["has_nfo"] = os.path.exists(os.path.join(album_dir, "album.nfo"))
+    tags["has_nfo"] = False if _is_fixed_library_path(filepath) else os.path.exists(os.path.join(album_dir, "album.nfo"))
     lyr_txt, _ = extract_lyrics(filepath)
     tags["has_lrc"] = bool(lyr_txt)
     tags["has_synced_lrc"] = is_synced_lyrics(lyr_txt)
@@ -2985,7 +2969,7 @@ def read_album_nfo_editorial(album_dir: str | None) -> dict:
         "mb_release_group_id": "",
         "mb_album_artist_id": "",
     }
-    if not album_dir or not os.path.isdir(album_dir):
+    if not album_dir or not os.path.isdir(album_dir) or _is_fixed_library_path(album_dir):
         return out
     nfo_path = os.path.join(album_dir, "album.nfo")
     if not os.path.isfile(nfo_path):
@@ -3037,7 +3021,7 @@ def read_album_nfo_editorial(album_dir: str | None) -> dict:
 def read_artist_nfo_metadata(artist_dir: str | None) -> dict:
     """Lit le nom et le musicbrainzartistid d'un artist.nfo existant créé par Jellyfin."""
     out = {"artist": "", "mb_artist_id": ""}
-    if not artist_dir or not os.path.isdir(artist_dir):
+    if not artist_dir or not os.path.isdir(artist_dir) or _is_fixed_library_path(artist_dir):
         return out
     nfo_path = os.path.join(artist_dir, "artist.nfo")
     if not os.path.isfile(nfo_path):
@@ -4610,7 +4594,7 @@ def _detect_and_fix_real_audio_container(src_file: str) -> str:
 
 def _repair_mp3_xing_header_if_needed(filepath: str, mutagen_duration: float) -> float:
     """Vérifie si la durée mutagen d'un MP3 diverge de ffprobe (en-tête VBR Xing absent/corrompu) et remuxe sans perte (-c:a copy)."""
-    if not filepath.lower().endswith(".mp3"):
+    if not filepath.lower().endswith(".mp3") or _is_path_readonly(filepath) or _is_fixed_library_path(filepath):
         return mutagen_duration
     try:
         probe = subprocess.run(
@@ -4621,7 +4605,7 @@ def _repair_mp3_xing_header_if_needed(filepath: str, mutagen_duration: float) ->
         )
         real_dur = float((probe.stdout or "").strip() or 0.0)
         if real_dur > 0.0 and abs(real_dur - (mutagen_duration or 0.0)) > 2.0:
-            tmp_fix = f"{filepath}.xingfix.mp3"
+            tmp_fix = os.path.join("/tmp", f"jellytag_xingfix_{os.getpid()}_{os.path.basename(filepath)}")
             rm = subprocess.run(
                 ["ffmpeg", "-y", "-v", "error", "-i", filepath, "-c", "copy", "-write_xing", "1", tmp_fix],
                 capture_output=True,

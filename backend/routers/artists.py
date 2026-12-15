@@ -95,6 +95,8 @@ def get_artist_photo(
 ):
     sample_paths = _get_artist_sample_paths(db, artist)
     art_dir = audio_core.find_artist_dir(app_state.MUSIC_DIR, artist, sample_paths, create=False)
+    if art_dir and app_state.is_fixed_library_path(art_dir):
+        raise HTTPException(status_code=404, detail="Aucune photo d'artiste")
     info = audio_core.get_artist_photo_info(art_dir)
     if not info["has_photo"] or not os.path.exists(info["filepath"]):
         raise HTTPException(status_code=404, detail="Aucune photo d'artiste")

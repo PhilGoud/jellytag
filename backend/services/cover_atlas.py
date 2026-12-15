@@ -124,7 +124,7 @@ def bump_atlas_epoch(db: Session) -> str:
 
 def _find_folder_cover_image(audio_fp: str) -> str:
     """Retourne le chemin d'une image de pochette locale (cover/folder/front) dans le dossier de la piste (insensible à la casse)."""
-    if not audio_fp:
+    if not audio_fp or app_state.is_fixed_library_path(audio_fp):
         return ""
     from ..routers.tracks import _resolve_disk_subpath
     album_dir = _resolve_disk_subpath(os.path.dirname(audio_fp), expect_dir=True)
