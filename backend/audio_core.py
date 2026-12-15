@@ -532,6 +532,16 @@ def _is_path_readonly(path_str: str | None) -> bool:
     return not os.access("/", os.W_OK)
 
 
+def _is_fixed_library_path(path_str: str | None) -> bool:
+    if not path_str:
+        return False
+    try:
+        from . import state as app_state
+        return bool(app_state.is_fixed_library_path(path_str))
+    except Exception:
+        return False
+
+
 def write_lrc_file(filepath: str, content: str) -> bool:
     if _is_path_readonly(filepath):
         return False
@@ -1307,6 +1317,8 @@ def sync_cover_bidirectional(filepath: str) -> bool:
     """Synchronise cover.jpg et la pochette embarquée en conservant la meilleure définition."""
     if not filepath or not os.path.isfile(filepath):
         return False
+    if _is_fixed_library_path(filepath):
+        return False
     album_dir = os.path.dirname(filepath)
     emb_bytes, emb_mime = _extract_embedded_cover_only(filepath)
     folder_cover = find_folder_cover(album_dir)
@@ -1364,6 +1376,25 @@ def extract_cover_bytes(filepath: str) -> tuple[bytes | None, str]:
     emb_data, emb_mime = _extract_embedded_cover_only(filepath)
     if emb_data:
         return emb_data, emb_mime
+
+    if _is_fixed_library_path(filepath):
+        own_album = normalize_album_name(_read_audio_text_tags(filepath).get("album") or "").lower()
+        if not own_album:
+            return None, "image/jpeg"
+        album_dir = os.path.dirname(filepath)
+        if os.path.isdir(album_dir):
+            try:
+                for fn in os.listdir(album_dir):
+                    if not fn.lower().endswith(AUDIO_EXTS):
+                        continue
+                    sib_fp = os.path.join(album_dir, fn)
+                    if os.path.abspath(sib_fp) == os.path.abspath(filepath) or not os.path.isfile(sib_fp):
+                        continue
+                    sib_alb = normalize_album_name(_read_audio_text_tags(sib_fp).get("album") or "").lower()
+                    if sib_alb != own_album:
+                        return None, "image/jpeg"
+            except OSError:
+                return None, "image/jpeg"
 
     # Fallback Jellyfin : pochette dans le dossier de l'album
     folder_cover = find_folder_cover(os.path.dirname(filepath))
@@ -2277,20 +2308,21 @@ def update_tags_and_cover(filepath: str, new_tags: dict, cover_bytes: bytes = No
             audio.save()
 
     album_dir = os.path.dirname(filepath)
-    if (remove_cover or cover_bytes) and os.path.isdir(album_dir):
-        for fname in os.listdir(album_dir):
-            if fname.lower() in COVER_FILENAMES:
-                try:
-                    os.remove(os.path.join(album_dir, fname))
-                except OSError:
-                    pass
-    if cover_bytes and os.path.isdir(album_dir):
-        cover_ext = "png" if "png" in (cover_mime or "").lower() else "jpg"
-        with open(os.path.join(album_dir, f"cover.{cover_ext}"), "wb") as f:
-            f.write(cover_bytes)
+    if not _is_fixed_library_path(filepath):
+        if (remove_cover or cover_bytes) and os.path.isdir(album_dir):
+            for fname in os.listdir(album_dir):
+                if fname.lower() in COVER_FILENAMES:
+                    try:
+                        os.remove(os.path.join(album_dir, fname))
+                    except OSError:
+                        pass
+        if cover_bytes and os.path.isdir(album_dir):
+            cover_ext = "png" if "png" in (cover_mime or "").lower() else "jpg"
+            with open(os.path.join(album_dir, f"cover.{cover_ext}"), "wb") as f:
+                f.write(cover_bytes)
 
-    if write_nfo:
-        merge_jellyfin_nfo(album_dir, new_tags)
+        if write_nfo:
+            merge_jellyfin_nfo(album_dir, new_tags)
 
 AUDIO_EXTS = (".mp3", ".flac", ".m4a", ".ogg", ".wav", ".wma", ".aac")
 COMPANION_EXTS = (".lrc", ".nfo", ".txt")

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Jellytag v10.5 — Bibliothèque / Library</title>
     <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
-    <link rel="stylesheet" href="/static/styles.css?v=51">
+    <link rel="stylesheet" href="/static/styles.css?v=52">
     <script src="/static/lucide.min.js"></script>
     <style>
         html, body { background-color: #090e1a; color: #e2e8f0; font-family: 'Inter', system-ui, -apple-system, sans-serif; color-scheme: dark; }
@@ -33,7 +33,7 @@
                 <section class="card-panel rounded-2xl p-5 sm:p-6 space-y-3">
                     <h3 class="text-base font-bold text-white">Indicateurs de la vue Pistes</h3>
                     <ul class="text-xs sm:text-sm text-slate-300 space-y-2 list-disc list-inside">
-                        <li><strong class="text-white">Édition rapide en ligne</strong> : cliquez sur une ligne pour éditer titre, artiste, album, piste ou année avec autocomplétion (<kbd>Tab</kbd>), <kbd>Entrée</kbd> pour valider, <kbd>Échap</kbd> pour annuler. Le chemin complet et le badge bibliothèque/RO apparaissent sous la ligne active.</li>
+                        <li><strong class="text-white">Édition rapide en ligne</strong> : cliquez sur une ligne pour éditer titre, artiste, album, piste ou année avec autocomplétion (<kbd>Tab</kbd>), <kbd>Entrée</kbd> pour valider, <kbd>Échap</kbd> pour annuler. Le chemin complet et le badge bibliothèque/ReadOnly apparaissent sous la ligne active.</li>
                         <li><strong class="text-white">Pilule Pochette (<code class="text-pink-300">R-</code>)</strong> : affiche la plus petite dimension en pixels. Le préfixe <strong class="text-pink-300">R-</strong> (ex: <code class="text-slate-200">R-720px</code>) signale une pochette non carrée (écart &gt; 10 %, typique des miniatures YouTube).</li>
                         <li><strong class="text-white">Icône Paroles (<code class="text-emerald-300">LRC</code>)</strong> : verte pour les paroles synchronisées horodatées (<code class="text-slate-200">.lrc</code>), grise pour le texte brut. Cliquer ouvre directement l'éditeur de paroles.</li>
                         <li><strong class="text-white">Diagnostic Bitrate & VBR</strong> : calculé sur la durée réelle analysée par <code class="text-slate-200">ffmpeg</code>. Les fichiers VBR portent le préfixe <strong class="text-sky-300">v</strong> (ex: <code class="text-slate-200">v127k MP3</code>) avec une tolérance d'environ 15 %.</li>
@@ -80,7 +80,7 @@
                 <section class="card-panel rounded-2xl p-5 sm:p-6 space-y-3">
                     <h3 class="text-base font-bold text-white">Tracks View Indicators</h3>
                     <ul class="text-xs sm:text-sm text-slate-300 space-y-2 list-disc list-inside">
-                        <li><strong class="text-white">Inline quick editing</strong>: click any row to edit title, artist, album, track number, or year with autocomplete (<kbd>Tab</kbd>), <kbd>Enter</kbd> to save, <kbd>Esc</kbd> to cancel. Full path and library/RO badges appear beneath the active row.</li>
+                        <li><strong class="text-white">Inline quick editing</strong>: click any row to edit title, artist, album, track number, or year with autocomplete (<kbd>Tab</kbd>), <kbd>Enter</kbd> to save, <kbd>Esc</kbd> to cancel. Full path and library/ReadOnly badges appear beneath the active row.</li>
                         <li><strong class="text-white">Cover pill (<code class="text-pink-300">R-</code>)</strong>: shows minimum pixel dimension. Prefix <strong class="text-pink-300">R-</strong> (e.g., <code class="text-slate-200">R-720px</code>) flags non-square artwork (&gt; 10% aspect ratio difference, typical of YouTube thumbnails).</li>
                         <li><strong class="text-white">Lyrics icon (<code class="text-emerald-300">LRC</code>)</strong>: green for synced timestamped lyrics (<code class="text-slate-200">.lrc</code>), gray for plain text. Click to jump straight to the lyrics editor.</li>
                         <li><strong class="text-white">Bitrate & VBR diagnostics</strong>: computed from true <code class="text-slate-200">ffmpeg</code>-probed duration. VBR files are prefixed with <strong class="text-sky-300">v</strong> (e.g., <code class="text-slate-200">v127k MP3</code>) with a ~15% quality allowance.</li>

@@ -144,11 +144,11 @@ function renderDuplicateLibraryBadge(item) {
 
     if (!libName) {
         return isRo
-            ? `<span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40" title="Bibliothèque en lecture seule (:ro)">RO</span>`
+            ? `<span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40" title="Bibliothèque en lecture seule (:ro)">ReadOnly</span>`
             : "";
     }
 
-    const label = isRo ? `${libName} (RO)` : libName;
+    const label = isRo ? `${libName} (ReadOnly)` : libName;
     const colorClasses = isRo
         ? "bg-amber-500/20 text-amber-300 border border-amber-500/40"
         : "bg-slate-800/90 text-slate-200 border border-slate-600/80";
@@ -265,7 +265,7 @@ function sortDuplicateMatches(list) {
     if (sortBy === "sim_asc") {
         arr.sort((x, y) => Number(x.similarity || 0) - Number(y.similarity || 0));
     } else if (sortBy === "name_asc") {
-        arr.sort((x, y) => getDuplicateSortKeyName(x).localeCompare(getDuplicateSortKeyName(y)));
+        arr.sort((x, y) => getDuplicateSortKeyName(x).localeCompare(getDuplicateSortKeyName(y), "fr", { numeric: true, sensitivity: "base" }));
     } else if (sortBy === "size_desc") {
         arr.sort((x, y) => getDuplicateSortMetric(y) - getDuplicateSortMetric(x));
     } else {

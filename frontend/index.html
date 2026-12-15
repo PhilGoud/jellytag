@@ -12,8 +12,8 @@
     <link rel="manifest" href="/static/manifest.json">
     <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
     <link rel="apple-touch-icon" sizes="180x180" href="/icon-180.png">
-    <link rel="stylesheet" href="/static/styles.css?v=51">
-    <script src="/static/i18n.js?v=33"></script>
+    <link rel="stylesheet" href="/static/styles.css?v=52">
+    <script src="/static/i18n.js?v=34"></script>
     <script src="/static/lucide.min.js"></script>
     <script>if (!window.lucide) { var s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/lucide@latest/dist/umd/lucide.min.js"; document.head.appendChild(s); }</script>
     <style>
@@ -1040,8 +1040,8 @@
 
                 <!-- CADRE SERVEUR JELLYFIN -->
                 <div class="card-panel rounded-2xl px-4 py-3.5 sm:px-5 sm:py-4 shadow-xl space-y-3">
-                    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-                        <div class="flex items-start sm:items-center gap-3 min-w-0">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex items-start sm:items-center gap-3 flex-1" style="min-width: min(100%, 260px);">
                             <div class="w-9 h-9 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400 shrink-0">
                                 <i data-lucide="server" class="w-4 h-4"></i>
                             </div>
@@ -1058,7 +1058,7 @@
                             </div>
                         </div>
 
-                        <div role="group" class="flex flex-wrap items-center gap-2 shrink-0">
+                        <div role="group" class="flex flex-wrap items-center gap-2">
                             <input type="text" id="jellyfin-url-input" placeholder="http://jellyfin:8096"
                                 autocomplete="off" data-bwignore="true" data-1p-ignore data-lpignore="true" spellcheck="false"
                                 class="w-full sm:w-56 px-3 py-2 sm:py-1.5 text-base sm:text-xs rounded-xl bg-[#0b1120] border border-slate-700 text-white font-mono focus:outline-none focus:border-blue-500">
@@ -1857,17 +1857,17 @@
     <div id="toast-container" class="fixed bottom-20 sm:bottom-6 right-3 left-3 sm:left-auto sm:w-[420px] z-[70] flex flex-col gap-2.5 pointer-events-none"></div>
     
     <!-- Appels JS -->
-    <script src="/static/media-badges.js?v=11"></script>
-    <script src="/static/auth-navigation.js?v=11"></script>
-    <script src="/static/scan-import-history.js?v=17"></script>
-    <script src="/static/ytdlp-direct.js?v=13"></script>
-    <script src="/static/duplicates.js?v=22"></script>
-    <script src="/static/artist-modal.js?v=12"></script>
-    <script src="/static/autocomplete-rename.js?v=12"></script>
-    <script src="/static/library-view.js?v=12"></script>
-    <script src="/static/modal-providers.js?v=12"></script>
-    <script src="/static/tag-modal.js?v=12"></script>
-    <script src="/static/app.js?v=11"></script>
+    <script src="/static/media-badges.js?v=12"></script>
+    <script src="/static/auth-navigation.js?v=12"></script>
+    <script src="/static/scan-import-history.js?v=18"></script>
+    <script src="/static/ytdlp-direct.js?v=14"></script>
+    <script src="/static/duplicates.js?v=23"></script>
+    <script src="/static/artist-modal.js?v=13"></script>
+    <script src="/static/autocomplete-rename.js?v=13"></script>
+    <script src="/static/library-view.js?v=13"></script>
+    <script src="/static/modal-providers.js?v=13"></script>
+    <script src="/static/tag-modal.js?v=13"></script>
+    <script src="/static/app.js?v=12"></script>
 
 
 <div id="dedup-fullscreen-modal" class="fixed inset-0 z-[55] hidden w-full h-full overflow-hidden overscroll-none bg-[#060a13]/95 backdrop-blur-md flex-col select-none">

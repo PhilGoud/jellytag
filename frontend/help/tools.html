@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Jellytag v10.5 — Outils & Doublons / Tools & Dedup</title>
     <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
-    <link rel="stylesheet" href="/static/styles.css?v=51">
+    <link rel="stylesheet" href="/static/styles.css?v=52">
     <script src="/static/lucide.min.js"></script>
     <style>
         html, body { background-color: #090e1a; color: #e2e8f0; font-family: 'Inter', system-ui, -apple-system, sans-serif; color-scheme: dark; }
@@ -34,7 +34,7 @@
                     <h3 class="text-base font-bold text-white flex items-center gap-2"><i data-lucide="copy-check" class="w-4 h-4 text-blue-400"></i> Traitement des doublons plein écran</h3>
                     <ul class="text-xs sm:text-sm text-slate-300 space-y-2 list-disc list-inside">
                         <li><strong class="text-white">Cibles & filtres</strong> : compare les <em>Pistes</em>, <em>Albums</em> ou <em>Artistes</em>, avec seuil de similarité, tri, filtre texte (<code class="text-sky-300">"casse"</code> / <code class="text-sky-300">/exact/</code>), option <em>Entre 2 bibliothèques</em> et inclusion des paires ignorées.</li>
-                        <li><strong class="text-white">Badges bibliothèque & protection RO</strong> : lorsque plusieurs bibliothèques existent, chaque carte affiche son nom de bibliothèque — en <span class="text-amber-300">ambre (RO)</span> si en lecture seule. Il est impossible de supprimer ou fusionner un côté RO.</li>
+                        <li><strong class="text-white">Badges bibliothèque & protection ReadOnly</strong> : lorsque plusieurs bibliothèques existent, chaque carte affiche son nom de bibliothèque — en <span class="text-amber-300">ambre (ReadOnly)</span> si en lecture seule. Il est impossible de supprimer ou fusionner un côté ReadOnly.</li>
                         <li><strong class="text-white">Verrouillage strict & grace period 20 s</strong> : chaque action vérifie la signature exacte de la paire affichée. Une suppression peut être annulée pendant <strong class="text-white">20 secondes</strong> (via le toast ou <kbd>↑</kbd>). Passé ce délai, la remontée sur l'élément définitivement supprimé est automatiquement verrouillée.</li>
                     </ul>
                     <div class="card-sub rounded-xl p-3.5 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-300">
@@ -62,7 +62,7 @@
                     <h3 class="text-base font-bold text-white flex items-center gap-2"><i data-lucide="copy-check" class="w-4 h-4 text-blue-400"></i> Fullscreen Deduplication</h3>
                     <ul class="text-xs sm:text-sm text-slate-300 space-y-2 list-disc list-inside">
                         <li><strong class="text-white">Targets & filters</strong>: compare <em>Tracks</em>, <em>Albums</em>, or <em>Artists</em> with similarity threshold, sorting, text filter (<code class="text-sky-300">"case"</code> / <code class="text-sky-300">/exact/</code>), <em>Cross-library</em> toggle, and ignored pairs toggle.</li>
-                        <li><strong class="text-white">Library & RO badges</strong>: when multiple libraries exist, each card displays its library name — highlighted in <span class="text-amber-300">amber (RO)</span> when read-only. Deleting or merging a RO side is strictly blocked.</li>
+                        <li><strong class="text-white">Library & ReadOnly badges</strong>: when multiple libraries exist, each card displays its library name — highlighted in <span class="text-amber-300">amber (ReadOnly)</span> when read-only. Deleting or merging a ReadOnly side is strictly blocked.</li>
                         <li><strong class="text-white">Strict pair lock & 20 s grace period</strong>: every action verifies the exact signature of the displayed pair. Deletions can be undone within <strong class="text-white">20 seconds</strong> (via toast or <kbd>↑</kbd>). Once expired, stepping back onto permanently deleted items is automatically locked.</li>
                     </ul>
                     <div class="card-sub rounded-xl p-3.5 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-300">

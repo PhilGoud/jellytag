@@ -703,7 +703,7 @@ async function openAlbumFromArtistModal(release) {
     const normAlb = normalizeSearchText(albumName);
     const normArt = normalizeSearchText(artistName);
     const matchedLocalAlbum = ARTIST_LOCAL_ALBUMS.find(a => normalizeSearchText(a.album) === normAlb);
-    const localTracks = (matchedLocalAlbum && Array.isArray(matchedLocalAlbum.tracks) && matchedLocalAlbum.tracks.length)
+    const rawLocalTracks = (matchedLocalAlbum && Array.isArray(matchedLocalAlbum.tracks) && matchedLocalAlbum.tracks.length)
         ? matchedLocalAlbum.tracks
         : (ALL_TRACKS || []).filter(t => {
             if (normalizeSearchText(t.album || "") !== normAlb) return false;
@@ -713,6 +713,12 @@ async function openAlbumFromArtistModal(release) {
                 normalizeSearchText(t.artist || "") === normArt
             );
         });
+    const localTracks = [...rawLocalTracks].sort((a, b) => {
+        const na = parseTrackNumInt(a.track_number) ?? 9999;
+        const nb = parseTrackNumInt(b.track_number) ?? 9999;
+        if (na !== nb) return na - nb;
+        return (a.filename || "").localeCompare(b.filename || "", "fr", { numeric: true, sensitivity: "base" });
+    });
 
     closeArtistModal();
     if (typeof TAG_MODAL_OPEN_SEQ !== "undefined") TAG_MODAL_OPEN_SEQ++;

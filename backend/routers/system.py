@@ -1580,8 +1580,11 @@ def run_scan_job(force_rebuild: bool = False, organize: bool = True, imported_ma
                     else {"artist": "", "mb_artist_id": ""}
                 )
 
-                audio_core.ensure_m4a_faststart(orig_filepath)
-                enrich_info = audio_core.enrich_jellyfin_tags(orig_filepath)
+                if not _pre_fixed and not _pre_ro:
+                    audio_core.ensure_m4a_faststart(orig_filepath)
+                    enrich_info = audio_core.enrich_jellyfin_tags(orig_filepath)
+                else:
+                    enrich_info = {"disc": "", "multi_disc": False}
                 raw_tags = audio_core.get_tags(orig_filepath)
                 raw_tags["disc"] = enrich_info.get("disc") or ""
                 raw_tags["multi_disc"] = bool(enrich_info.get("multi_disc"))
@@ -1666,7 +1669,10 @@ def run_scan_job(force_rebuild: bool = False, organize: bool = True, imported_ma
                     tc_updates["genre"] = clean_genre
                     effective_tags["genre"] = clean_genre
 
-                if tc_updates:
+                if _pre_fixed or _pre_ro:
+                    tc_updates.clear()
+                    effective_tags = dict(raw_tags)
+                elif tc_updates:
                     audio_core.update_tags_and_cover(orig_filepath, tc_updates, write_nfo=False)
                     jellyfin_touched_dirs.add(os.path.dirname(orig_filepath))
 
@@ -1739,9 +1745,10 @@ def run_scan_job(force_rebuild: bool = False, organize: bool = True, imported_ma
                     effective_tags["has_cover"] = chash_now != "none"
                     effective_tags["cover_hash"] = chash_now
                     effective_tags["cover_dimensions"] = cdim_now
-                has_lrc_sync, has_synced_sync = audio_core.sync_lyrics_bidirectional(filepath)
-                effective_tags["has_lrc"] = has_lrc_sync
-                effective_tags["has_synced_lrc"] = has_synced_sync
+                if not _pre_fixed and not _pre_ro:
+                    has_lrc_sync, has_synced_sync = audio_core.sync_lyrics_bidirectional(filepath)
+                    effective_tags["has_lrc"] = has_lrc_sync
+                    effective_tags["has_synced_lrc"] = has_synced_sync
 
                 existing_paths.add(filepath)
                 tags = effective_tags
@@ -1780,13 +1787,14 @@ def run_scan_job(force_rebuild: bool = False, organize: bool = True, imported_ma
                 track.has_cover = tags["has_cover"]
                 track.cover_hash = tags["cover_hash"]
                 track.cover_dimensions = tags["cover_dimensions"]
-                has_rg_full = audio_core.has_replaygain(filepath)
-                if not has_rg_full or int(tags.get("bpm") or 0) <= 0:
-                    try:
-                        with app_state.FPCALC_SEMAPHORE:
-                            audio_core.ensure_track_replaygain(filepath, force=not has_rg_full)
-                    except Exception:
-                        pass
+                if not _pre_fixed and not _pre_ro:
+                    has_rg_full = audio_core.has_replaygain(filepath)
+                    if not has_rg_full or int(tags.get("bpm") or 0) <= 0:
+                        try:
+                            with app_state.FPCALC_SEMAPHORE:
+                                audio_core.ensure_track_replaygain(filepath, force=not has_rg_full)
+                        except Exception:
+                            pass
 
                 fresh_after_rg = audio_core._read_audio_text_tags(filepath)
                 track.bpm = int(fresh_after_rg.get("bpm") or tags.get("bpm") or 0)
@@ -1897,6 +1905,10 @@ def run_scan_job(force_rebuild: bool = False, organize: bool = True, imported_ma
             st_scan["counter_label"] = f"Albums {idx_alb}/{total_albums}"
             st_scan["current_file"] = f"Album : {album_val or os.path.basename(album_dir)}"
 
+            distinct_albums_in_dir = {audio_core.normalize_album_name(t.album or "").lower() for t in dir_tracks}
+            if app_state.is_fixed_library_path(album_dir) and ("" in distinct_albums_in_dir or len(distinct_albums_in_dir) > 1):
+                continue
+
             aa_vals = {audio_core.normalize_artist_name(t.album_artist or "").lower() for t in dir_tracks if audio_core.normalize_artist_name(t.album_artist or "")}
             distinct_primary_arts = {
                 (audio_core.split_and_normalize_artists(t.artist or "")[1] or [audio_core.normalize_artist_name(t.artist or "")])[0].lower()
@@ -1977,7 +1989,7 @@ def run_scan_job(force_rebuild: bool = False, organize: bool = True, imported_ma
             st_scan["counter_label"] = f"Artistes {idx_art}/{total_artists}"
             st_scan["current_file"] = f"Artiste : {art_name}"
             art_dir = audio_core.find_artist_dir(app_state.MUSIC_DIR, art_name, s_paths, create=False)
-            if not art_dir:
+            if not art_dir or app_state.is_fixed_library_path(art_dir):
                 continue
             mb_set = artist_mbids_map.get(art_name) or set()
             unanimous_mbid = next(iter(mb_set)) if len(mb_set) == 1 else ""

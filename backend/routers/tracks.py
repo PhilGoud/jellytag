@@ -350,12 +350,17 @@ def get_tracks_by_ids(
     clean_ids = [int(x) for x in raw_ids if str(x).isdigit()][:5000]
     if not clean_ids:
         return []
+    def _tnum_key(tr):
+        raw = str(tr.track_number or "").split("/", 1)[0].strip()
+        digits = "".join(ch for ch in raw if ch.isdigit())
+        return int(digits) if digits else 9999
+
     rows = (
         db.query(models.TrackCache)
         .filter(models.TrackCache.id.in_(clean_ids))
-        .order_by(models.TrackCache.artist, models.TrackCache.album, models.TrackCache.track_number)
         .all()
     )
+    rows.sort(key=lambda tr: ((tr.artist or "").lower(), (tr.album or "").lower(), _tnum_key(tr), (tr.filename or "").lower(), tr.id))
     mount_ok = is_music_mount_alive()
     verify_covers = len(rows) <= 150
     live_rows: list[models.TrackCache] = []
@@ -542,11 +547,14 @@ def list_tracks(
     db: Session = Depends(database.get_db),
 ):
     response.headers["X-Library-Version"] = str(app_state.LIBRARY_VERSION)
-    return db.query(models.TrackCache).order_by(
-        models.TrackCache.artist,
-        models.TrackCache.album,
-        models.TrackCache.track_number,
-    ).all()
+    def _tnum_key(tr):
+        raw = str(tr.track_number or "").split("/", 1)[0].strip()
+        digits = "".join(ch for ch in raw if ch.isdigit())
+        return int(digits) if digits else 9999
+
+    rows = db.query(models.TrackCache).all()
+    rows.sort(key=lambda tr: ((tr.artist or "").lower(), (tr.album or "").lower(), _tnum_key(tr), (tr.filename or "").lower(), tr.id))
+    return rows
 
 
 @router.get("/{track_id}/cover")
@@ -907,6 +915,16 @@ def update_track(
                         except OSError:
                             pass
                         staged_temp_path = converted_tmp
+                    else:
+                        if os.path.exists(converted_tmp):
+                            try:
+                                os.remove(converted_tmp)
+                            except OSError:
+                                pass
+                        raise HTTPException(
+                            status_code=422,
+                            detail=f"Conversion audio vers {old_ext} impossible en bibliothèque fixe (extension verrouillée).",
+                        )
             else:
                 chosen_manual = manual_fp or old_filepath
                 if chosen_manual:
@@ -995,7 +1013,7 @@ def update_track(
         inherited_non_jpeg_src.cover_dimensions = inh_fresh["cover_dimensions"]
         updated_siblings.append(inherited_non_jpeg_src)
 
-    if (payload.remove_cover or payload.cover_url or payload.inherit_cover_track_id) and os.path.isdir(old_album_dir):
+    if (payload.remove_cover or payload.cover_url or payload.inherit_cover_track_id) and os.path.isdir(old_album_dir) and not app_state.is_fixed_library_path(working_filepath):
         dir_prefix = old_album_dir.rstrip(os.sep) + os.sep
         dir_candidates = db.query(models.TrackCache).filter(
             models.TrackCache.id != track.id,
@@ -1183,7 +1201,7 @@ async def upload_track_cover(
 
     album_dir = os.path.dirname(track.filepath)
     updated_siblings = []
-    if os.path.isdir(album_dir):
+    if os.path.isdir(album_dir) and not app_state.is_fixed_library_path(track.filepath):
         dir_prefix = album_dir.rstrip(os.sep) + os.sep
         dir_candidates = db.query(models.TrackCache).filter(
             models.TrackCache.id != track.id,
@@ -1347,6 +1365,7 @@ def rename_track_field(
     for album_dir in affected_dirs:
         if not os.path.isdir(album_dir):
             continue
+        dir_is_fixed = app_state.is_fixed_library_path(album_dir)
         dir_tracks = [t for t in updated_tracks if os.path.dirname(t.filepath) == album_dir]
         if not dir_tracks:
             continue
@@ -1354,7 +1373,13 @@ def rename_track_field(
         artist_val = next((audio_core.normalize_artist_name(t.album_artist or t.artist or "") for t in dir_tracks if audio_core.normalize_artist_name(t.album_artist or t.artist or "")), "")
         year_val = next((audio_core.normalize_year(t.year or "") for t in dir_tracks if audio_core.normalize_year(t.year or "")), "")
         genre_val = next((audio_core.normalize_genre(t.genre or "") for t in dir_tracks if audio_core.normalize_genre(t.genre or "")), "")
-        if os.path.exists(os.path.join(album_dir, "album.nfo")) or album_val:
+        updated_fps = {os.path.abspath(t.filepath) for t in dir_tracks if t.filepath}
+        has_unrelated_files = dir_is_fixed and any(
+            f.lower().endswith(audio_core.AUDIO_EXTS) and os.path.abspath(os.path.join(album_dir, f)) not in updated_fps
+            for f in os.listdir(album_dir)
+        )
+        can_write_nfo = (not dir_is_fixed) or (bool(album_val) and not has_unrelated_files)
+        if can_write_nfo and (os.path.exists(os.path.join(album_dir, "album.nfo")) or album_val):
             audio_core.merge_jellyfin_nfo(
                 album_dir,
                 {
@@ -1377,11 +1402,13 @@ def rename_track_field(
         db.refresh(t)
 
     if should_reorganize:
-        cleanup_orphan_directories(app_state.MUSIC_DIR)
+        for r_dir in app_state.get_music_root_paths():
+            cleanup_orphan_directories(r_dir)
         app_state.invalidate_artist_photos_cache()
 
     ver = app_state.bump_library_version()
-    notify_jellyfin_paths_updated(modified_paths={album_dir}, db=db)
+    if affected_dirs:
+        notify_jellyfin_paths_updated(modified_paths=affected_dirs, db=db)
     return {
         "status": "ok",
         "updated_count": len(updated_tracks),
@@ -1392,7 +1419,12 @@ def rename_track_field(
 
 
 def _cleanup_empty_dirs(album_dir: str):
-    if os.path.isdir(album_dir) and os.path.abspath(album_dir) != os.path.abspath(app_state.MUSIC_DIR):
+    if not album_dir or not os.path.isdir(album_dir):
+        return
+    if app_state.is_fixed_library_path(album_dir) or app_state.is_path_readonly(album_dir):
+        return
+    music_roots = {os.path.abspath(r) for r in app_state.get_music_root_paths()}
+    if os.path.abspath(album_dir) not in music_roots:
         remaining_audio = [
             f for f in os.listdir(album_dir)
             if f.lower().endswith((".mp3", ".flac", ".m4a", ".ogg", ".wav", ".wma", ".aac"))
@@ -1405,7 +1437,7 @@ def _cleanup_empty_dirs(album_dir: str):
             try:
                 os.rmdir(album_dir)
                 artist_dir = os.path.dirname(album_dir)
-                if os.path.isdir(artist_dir) and os.path.abspath(artist_dir) != os.path.abspath(app_state.MUSIC_DIR) and not os.listdir(artist_dir):
+                if os.path.isdir(artist_dir) and os.path.abspath(artist_dir) not in music_roots and not os.listdir(artist_dir):
                     os.rmdir(artist_dir)
             except OSError:
                 pass

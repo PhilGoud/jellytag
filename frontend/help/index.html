@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Jellytag v10.5 — Documentation</title>
     <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
-    <link rel="stylesheet" href="/static/styles.css?v=51">
+    <link rel="stylesheet" href="/static/styles.css?v=52">
     <script src="/static/lucide.min.js"></script>
     <style>
         html, body { background-color: #090e1a; color: #e2e8f0; font-family: 'Inter', system-ui, -apple-system, sans-serif; color-scheme: dark; }
@@ -40,7 +40,7 @@
                     <h3 class="text-base font-bold text-white flex items-center gap-2"><i data-lucide="shield-check" class="w-4 h-4 text-emerald-400"></i> Principes de sécurité</h3>
                     <ul class="text-xs sm:text-sm text-slate-300 space-y-2 list-disc list-inside">
                         <li><strong class="text-white">Mode brouillon</strong> : les modifications de pochette (import, rognage, étirement, suppression), paroles, critiques d'album et tags ne sont écrites sur disque qu'au clic sur <strong class="text-white">Enregistrer</strong>.</li>
-                        <li><strong class="text-white">Bibliothèques Fixes & Lecture seule (RO)</strong> : le mode <em>Fixe</em> empêche tout renommage/déplacement de fichier ; le mode <em>RO</em> bloque intégralement écriture et suppression (frontend + HTTP 403 backend).</li>
+                        <li><strong class="text-white">Bibliothèques Fixes & ReadOnly</strong> : le mode <em>Fixe</em> empêche tout renommage/déplacement de fichier ; le mode <em>ReadOnly</em> bloque intégralement écriture et suppression (frontend + HTTP 403 backend).</li>
                         <li><strong class="text-white">Double lecteur comparatif & corbeille 20 s</strong> : écoutez <em>Actuel</em> vs <em>Nouveau</em> avant d'écraser un audio, et annulez toute suppression de doublon pendant 20 secondes.</li>
                     </ul>
                 </section>
@@ -79,7 +79,7 @@
                     <h3 class="text-base font-bold text-white flex items-center gap-2"><i data-lucide="shield-check" class="w-4 h-4 text-emerald-400"></i> Safety Principles</h3>
                     <ul class="text-xs sm:text-sm text-slate-300 space-y-2 list-disc list-inside">
                         <li><strong class="text-white">Draft mode</strong>: artwork edits (upload, crop, stretch, delete), lyrics, album reviews, and tag changes are written to disk only when clicking <strong class="text-white">Save</strong>.</li>
-                        <li><strong class="text-white">Fixed & Read-Only (RO) libraries</strong>: <em>Fixed</em> prevents moving or renaming files; <em>RO</em> strictly blocks all writes and deletions (UI + HTTP 403 backend).</li>
+                        <li><strong class="text-white">Fixed & ReadOnly libraries</strong>: <em>Fixed</em> prevents moving or renaming files; <em>ReadOnly</em> strictly blocks all writes and deletions (UI + HTTP 403 backend).</li>
                         <li><strong class="text-white">Dual A/B player & 20 s undo trash</strong>: compare <em>Current</em> vs <em>New</em> audio before replacing any file, and undo deduplication deletions within 20 seconds.</li>
                     </ul>
                 </section>

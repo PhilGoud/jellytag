@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Jellytag v10.5 — Résolution des problèmes / Troubleshooting</title>
     <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
-    <link rel="stylesheet" href="/static/styles.css?v=51">
+    <link rel="stylesheet" href="/static/styles.css?v=52">
     <script src="/static/lucide.min.js"></script>
     <style>
         html, body { background-color: #090e1a; color: #e2e8f0; font-family: 'Inter', system-ui, -apple-system, sans-serif; color-scheme: dark; }
@@ -41,7 +41,7 @@
 
                 <div class="card-panel rounded-2xl p-5 space-y-2">
                     <h3 class="text-sm font-bold text-sky-300">4. Boutons grisés ou erreur HTTP 403 lors d'une édition / suppression</h3>
-                    <p class="text-xs sm:text-sm text-slate-300">La piste appartient à une bibliothèque en <strong class="text-amber-300">lecture seule (RO)</strong> (volume Docker monté avec <code class="text-slate-200">:ro</code> ou dossier non inscriptible). Pour autoriser les modifications de tags sans déplacer les fichiers, montez le volume en lecture/écriture et activez plutôt le mode <strong class="text-white">Fixe</strong> (cadenas) dans <em>Fichiers</em>.</p>
+                    <p class="text-xs sm:text-sm text-slate-300">La piste appartient à une bibliothèque en <strong class="text-amber-300">ReadOnly</strong> (volume Docker monté avec <code class="text-slate-200">:ro</code> ou dossier non inscriptible). Pour autoriser les modifications de tags sans déplacer les fichiers, montez le volume en lecture/écriture et activez plutôt le mode <strong class="text-white">Fixe</strong> (cadenas) dans <em>Fichiers</em>.</p>
                 </div>
 
                 <div class="card-panel rounded-2xl p-5 space-y-2">
@@ -88,7 +88,7 @@
 
                 <div class="card-panel rounded-2xl p-5 space-y-2">
                     <h3 class="text-sm font-bold text-sky-300">4. Buttons disabled or HTTP 403 when editing / deleting</h3>
-                    <p class="text-xs sm:text-sm text-slate-300">The track belongs to a <strong class="text-amber-300">Read-Only (RO)</strong> library (Docker volume mounted with <code class="text-slate-200">:ro</code> or non-writable folder). If you want to edit tags in place without moving files, mount it read/write and enable <strong class="text-white">Fixed</strong> mode (lock icon) in <em>Files</em> instead.</p>
+                    <p class="text-xs sm:text-sm text-slate-300">The track belongs to a <strong class="text-amber-300">ReadOnly</strong> library (Docker volume mounted with <code class="text-slate-200">:ro</code> or non-writable folder). If you want to edit tags in place without moving files, mount it read/write and enable <strong class="text-white">Fixed</strong> mode (lock icon) in <em>Files</em> instead.</p>
                 </div>
 
                 <div class="card-panel rounded-2xl p-5 space-y-2">

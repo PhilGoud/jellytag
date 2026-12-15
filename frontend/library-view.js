@@ -55,7 +55,7 @@ function _pathLibraryBadgeHtml(trackObj) {
     const ro = Boolean(lib.readonly) || (typeof isTrackRoRow === "function" && isTrackRoRow(trackObj));
     const libName = escapeHtml(lib.name || lib.path || "");
     const roBadge = ro
-        ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-sans font-semibold bg-sky-500/20 text-sky-300 border border-sky-500/30 shrink-0">RO</span>`
+        ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-sans font-semibold bg-sky-500/20 text-sky-300 border border-sky-500/30 shrink-0">ReadOnly</span>`
         : "";
     return `<span class="inline-flex items-center gap-1 shrink-0 mr-1.5"><span class="px-1.5 py-0.5 rounded text-[10px] font-sans bg-slate-800 text-slate-300 border border-slate-700/80">${libName}</span>${roBadge}</span>`;
 }

@@ -198,9 +198,10 @@ async def save_artist_photo_endpoint(
     if not img_bytes:
         raise HTTPException(status_code=400, detail="Aucune image valide fournie")
 
-    art_dir = audio_core.find_artist_dir(app_state.MUSIC_DIR, clean_artist, sample_paths, create=True)
-    if not art_dir:
-        raise HTTPException(status_code=400, detail="Dossier artiste invalide")
+    only_fixed_samples = bool(sample_paths) and all(app_state.is_fixed_library_path(p) for p in sample_paths)
+    art_dir = audio_core.find_artist_dir(app_state.MUSIC_DIR, clean_artist, sample_paths, create=not only_fixed_samples)
+    if not art_dir or app_state.is_fixed_library_path(art_dir):
+        raise HTTPException(status_code=403, detail="Création ou modification de dossier artiste désactivée en bibliothèque fixe.")
 
     saved_path = audio_core.save_artist_photo(art_dir, img_bytes, img_mime)
     info = audio_core.get_artist_photo_info(art_dir)
@@ -423,6 +424,7 @@ def merge_artists(
     for album_dir in affected_dirs:
         if not os.path.isdir(album_dir):
             continue
+        dir_is_fixed = app_state.is_fixed_library_path(album_dir)
         dir_tracks = [t for t in updated_tracks if os.path.dirname(t.filepath) == album_dir]
         if not dir_tracks:
             continue
@@ -430,7 +432,13 @@ def merge_artists(
         artist_val = next((audio_core.normalize_artist_name(t.album_artist or t.artist or "") for t in dir_tracks if audio_core.normalize_artist_name(t.album_artist or t.artist or "")), "")
         year_val = next((audio_core.normalize_year(t.year or "") for t in dir_tracks if audio_core.normalize_year(t.year or "")), "")
         genre_val = next((audio_core.normalize_genre(t.genre or "") for t in dir_tracks if audio_core.normalize_genre(t.genre or "")), "")
-        if os.path.exists(os.path.join(album_dir, "album.nfo")) or album_val:
+        updated_fps = {os.path.abspath(t.filepath) for t in dir_tracks if t.filepath}
+        has_unrelated_files = dir_is_fixed and any(
+            f.lower().endswith(audio_core.AUDIO_EXTS) and os.path.abspath(os.path.join(album_dir, f)) not in updated_fps
+            for f in os.listdir(album_dir)
+        )
+        can_write_nfo = (not dir_is_fixed) or (bool(album_val) and not has_unrelated_files)
+        if can_write_nfo and (os.path.exists(os.path.join(album_dir, "album.nfo")) or album_val):
             audio_core.merge_jellyfin_nfo(
                 album_dir,
                 {
@@ -449,8 +457,9 @@ def merge_artists(
     # Transfère la photo de l'artiste source si l'artiste cible n'en possède pas encore
     if src_photo_info["has_photo"] and os.path.exists(src_photo_info["filepath"]):
         dst_sample_paths = [t.filepath for t in updated_tracks if t.filepath]
-        dst_art_dir = audio_core.find_artist_dir(app_state.MUSIC_DIR, target_name, dst_sample_paths, create=True)
-        if dst_art_dir and not audio_core.get_artist_photo_info(dst_art_dir)["has_photo"]:
+        only_fixed_dst = bool(dst_sample_paths) and all(app_state.is_fixed_library_path(p) for p in dst_sample_paths)
+        dst_art_dir = audio_core.find_artist_dir(app_state.MUSIC_DIR, target_name, dst_sample_paths, create=not only_fixed_dst)
+        if dst_art_dir and not app_state.is_fixed_library_path(dst_art_dir) and not audio_core.get_artist_photo_info(dst_art_dir)["has_photo"]:
             try:
                 with open(src_photo_info["filepath"], "rb") as f:
                     img_data = f.read()

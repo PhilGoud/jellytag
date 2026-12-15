@@ -238,7 +238,7 @@ def merge_albums(
             cover_mime=target_cover_mime,
             remove_cover=remove_cover,
         )
-        if harmonized_year:
+        if harmonized_year and not _is_fixed_library_path(os.path.dirname(track.filepath)):
             audio_core.merge_jellyfin_nfo(os.path.dirname(track.filepath), target_tags)
 
         fresh = audio_core.get_tags(track.filepath)
@@ -513,7 +513,8 @@ async def update_album_batch(
     for album_dir in affected_dirs:
         if not os.path.isdir(album_dir):
             continue
-        if apply_cover:
+        dir_is_fixed = _is_fixed_library_path(album_dir)
+        if apply_cover and not dir_is_fixed:
             for fname in list(os.listdir(album_dir)):
                 if fname.lower() in audio_core.COVER_FILENAMES:
                     try:
@@ -533,7 +534,13 @@ async def update_album_batch(
         artist_val = next(((t.album_artist or t.artist or "").strip() for t in dir_tracks if (t.album_artist or t.artist or "").strip()), "")
         year_val = next((audio_core.normalize_year(t.year or "") for t in dir_tracks if audio_core.normalize_year(t.year or "")), "")
         genre_val = next((audio_core.normalize_genre(t.genre or "") for t in dir_tracks if audio_core.normalize_genre(t.genre or "")), "")
-        if os.path.exists(os.path.join(album_dir, "album.nfo")) or album_val or rating is not None or review is not None:
+        updated_fps = {os.path.abspath(t.filepath) for t in dir_tracks if t.filepath}
+        has_unrelated_files = dir_is_fixed and any(
+            f.lower().endswith(audio_core.AUDIO_EXTS) and os.path.abspath(os.path.join(album_dir, f)) not in updated_fps
+            for f in os.listdir(album_dir)
+        )
+        can_write_nfo = (not dir_is_fixed) or (bool(album_val) and not has_unrelated_files)
+        if can_write_nfo and (os.path.exists(os.path.join(album_dir, "album.nfo")) or album_val or rating is not None or review is not None):
             nfo_dict: dict = {
                 "album": album_val,
                 "album_artist": artist_val,

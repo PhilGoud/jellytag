@@ -155,8 +155,7 @@
         "Non modifiable en vue album": "Not editable in album view",
         "Durée totale :": "Total duration:",
 
-        "RO · Suppression interdite": "RO · Deletion disabled",
-        "RO • Suppression interdite": "RO • Deletion disabled",
+        "ReadOnly": "ReadOnly",
         "/import/nouveaux_albums": "/import/new_albums",
 
         "Traitement des doublons": "Duplicate resolution",
@@ -193,7 +192,6 @@
         "Entre 2 bibliothèques": "Across 2 libraries",
         "Inclut les ignorés": "Include ignored",
 
-        "RO : Suppression interdite": "RO: Deletion disabled",
         "— réindexe toute la base, retraite les fichiers inchangés et régénère toutes les planches de l'atlas.": "— reindexes the entire database, reprocesses unchanged files, and regenerates all atlas sheets.",
         "Traitements en cours": "Running tasks",
 

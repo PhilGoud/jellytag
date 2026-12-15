@@ -249,9 +249,13 @@ def detect_duplicates(
                 """)
             )
             .params(albs=list(needed_albums), arts=list(needed_artists))
-            .order_by(models.TrackCache.track_number, models.TrackCache.filename)
             .all()
         )
+        candidate_tracks.sort(key=lambda x: (
+            int("".join(ch for ch in str(x.track_number or "").split("/", 1)[0] if ch.isdigit()) or 9999),
+            (x.filename or "").lower(),
+            x.id,
+        ))
         for t in candidate_tracks:
             k = (
                 (t.album_artist or "").strip() or (t.artist or "").strip() or "Inconnu",
@@ -361,9 +365,14 @@ def detect_duplicates(
             db.query(models.TrackCache)
             .filter(text("trim(coalesce(artist, '')) = ANY(:arts)"))
             .params(arts=list(needed_artists))
-            .order_by(models.TrackCache.album, models.TrackCache.track_number, models.TrackCache.filename)
             .all()
         )
+        candidate_artist_tracks.sort(key=lambda x: (
+            (x.album or "").lower(),
+            int("".join(ch for ch in str(x.track_number or "").split("/", 1)[0] if ch.isdigit()) or 9999),
+            (x.filename or "").lower(),
+            x.id,
+        ))
         for t in candidate_artist_tracks:
             art_key = (t.artist or "").strip() or "Inconnu"
             if art_key not in albums_by_artist:

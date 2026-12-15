@@ -417,6 +417,9 @@ def _sort_tracks(tracks: list[dict], sort_field: str, sort_dir: str) -> list[dic
         if field == "track_number":
             tnum = t.get("_k_tnum")
             return (1, 0, fb_title, tid) if tnum is None else (0, tnum, fb_title, tid)
+        if field == "bpm":
+            bpm_val = int(t.get("bpm") or 0)
+            return (1, 0, fb_title, tid) if bpm_val <= 0 else (0, bpm_val, fb_title, tid)
         if field == "year":
             yr = t.get("_k_year")
             return (1, 0, fb_title, tid) if yr is None else (0, yr, fb_title, tid)
@@ -481,7 +484,7 @@ def _get_versioned_catalog_snapshot(db: Session, library_id: int | None = None) 
             cover_min_dim, is_low_cover, has_nfo, has_lrc, has_synced_lrc,
             last_modified
         FROM tracks
-    """ + (" WHERE library_id = :lib_id" if lib_key > 0 else "") + " ORDER BY artist, album, track_number, id"
+    """ + (" WHERE library_id = :lib_id" if lib_key > 0 else "") + " ORDER BY artist, album, NULLIF(regexp_replace(split_part(coalesce(track_number, ''), '/', 1), '[^0-9]', '', 'g'), '')::int NULLS LAST, track_number, id"
     raw_rows = db.execute(text(sql_q), {"lib_id": lib_key} if lib_key > 0 else {}).mappings().all()
 
     all_rows = []
