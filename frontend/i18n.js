@@ -77,7 +77,7 @@
         "et notification ciblée de Jellyfin en fin de scan.": "and targeted Jellyfin notification at the end of scan.",
         "Bibliothèques & mode Fixe :": "Libraries & Fixed mode:",
         "multi-bibliothèques avec renommage au clic, scan individuel et repli automatique si un dossier est absent. En mode": "multi-libraries with click-to-rename, individual scan, and automatic fallback if a folder is missing. In",
-        "(cadenas fermé), aucun déplacement ni renommage de fichier/chemin : tags, visuels, paroles et optimisation sont appliqués sur place.": "(closed padlock), no file or path moving/renaming: tags, artwork, lyrics, and optimization are applied in place.",
+        "(cadenas fermé), aucun déplacement, renommage ni écriture automatique au scan (pas de Title Case, faststart, ReplayGain, cover.jpg, folder.jpg ni album.nfo partagé) ; les éditions manuelles écrivent tags et pochettes uniquement dans les métadonnées embarquées sur place.": "(closed padlock), no moving, renaming, or automatic writes during scans (no Title Case, faststart, ReplayGain, cover.jpg, folder.jpg, or shared album.nfo); manual edits write tags and cover art strictly inside embedded file metadata in place.",
         "Rebuild complet :": "Full rebuild:",
         "force la réindexation de la base, le retraitement des éléments inchangés et la régénération des planches de l'atlas.": "forces database reindexing, reprocessing of unchanged items, and regeneration of atlas sheets.",
         "Résultats": "Results",
