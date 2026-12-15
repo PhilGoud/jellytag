@@ -85,6 +85,18 @@ def resolve_music_library_for_path(path_str: str) -> dict:
     return next((x for x in libs if x.get("is_default")), libs[0])
 
 
+def is_fixed_library_path(path_str: Optional[str]) -> bool:
+    if not path_str:
+        return False
+    abs_p = os.path.abspath(path_str)
+    for item in get_music_libraries_snapshot():
+        if bool(item.get("is_fixed")) and item.get("path"):
+            root = item["path"].rstrip(os.sep)
+            if abs_p == root or abs_p.startswith(root + os.sep):
+                return True
+    return False
+
+
 def set_music_dir(new_path: str) -> str:
     global MUSIC_DIR, TRASH_DIR
     clean = os.path.abspath((new_path or "").strip())

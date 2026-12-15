@@ -2672,7 +2672,12 @@ def _run_auto_tag_fingerprint_job(req: AutoTagFingerprintRequest, api_key: str):
             if not req.dry_run:
                 old_fp = fp
                 audio_core.update_tags_and_cover(old_fp, updates, write_nfo=True)
-                new_fp = audio_core.organize_track_file(old_fp, app_state.MUSIC_DIR, force_title_case=False, keep_largest_on_conflict=True)
+                if app_state.is_fixed_library_path(old_fp):
+                    new_fp = old_fp
+                else:
+                    c_lib = app_state.resolve_music_library_for_path(old_fp)
+                    eff_root = c_lib["path"] if c_lib and c_lib.get("path") else app_state.MUSIC_DIR
+                    new_fp = audio_core.organize_track_file(old_fp, eff_root, force_title_case=False, keep_largest_on_conflict=True)
                 audio_core.enrich_jellyfin_tags(new_fp)
                 fresh = audio_core.get_tags(new_fp)
                 tr.filepath = new_fp

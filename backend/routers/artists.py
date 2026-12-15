@@ -366,13 +366,18 @@ def merge_artists(
 
         old_filepath = track.filepath
         incoming_size = os.path.getsize(old_filepath)
-        new_path = audio_core.organize_track_file(
-            old_filepath,
-            app_state.MUSIC_DIR,
-            force_title_case=False,
-            keep_largest_on_conflict=True,
-            write_nfo=False,
-        )
+        if app_state.is_fixed_library_path(old_filepath):
+            new_path = old_filepath
+        else:
+            c_lib = app_state.resolve_music_library_for_path(old_filepath)
+            eff_root = c_lib["path"] if c_lib and c_lib.get("path") else app_state.MUSIC_DIR
+            new_path = audio_core.organize_track_file(
+                old_filepath,
+                eff_root,
+                force_title_case=False,
+                keep_largest_on_conflict=True,
+                write_nfo=False,
+            )
 
         if new_path != old_filepath:
             existing_target = (

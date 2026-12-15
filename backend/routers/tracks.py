@@ -22,15 +22,7 @@ from .system import get_acoustid_config, notify_jellyfin_paths_updated
 router = APIRouter(prefix="/api/tracks", tags=["tracks"])
 
 def _is_fixed_library_filepath(fp: str) -> bool:
-    if not fp:
-        return False
-    abs_fp = os.path.abspath(fp)
-    for lib in app_state.get_music_libraries_snapshot():
-        if bool(lib.get("is_fixed")) and lib.get("path"):
-            root = os.path.abspath(lib["path"]).rstrip("/") + "/"
-            if abs_fp.startswith(root) or abs_fp == os.path.abspath(lib["path"]):
-                return True
-    return False
+    return app_state.is_fixed_library_path(fp)
 
 
 
@@ -1024,7 +1016,8 @@ def update_track(
     t_lib = app_state.get_music_library_by_id(payload.target_library_id) if payload.target_library_id else None
     c_lib = app_state.resolve_music_library_for_path(working_filepath)
     eff_root = t_lib["path"] if t_lib else c_lib["path"]
-    new_filepath = audio_core.organize_track_file(
+    is_fixed_target = app_state.is_fixed_library_path(working_filepath) or (bool(t_lib) and bool(t_lib.get("is_fixed")))
+    new_filepath = working_filepath if is_fixed_target else audio_core.organize_track_file(
         working_filepath,
         eff_root,
         force_title_case=False,
@@ -1296,11 +1289,13 @@ def rename_track_field(
         old_filepath = tr.filepath
         working_path = old_filepath
 
-        if should_reorganize:
+        if should_reorganize and not app_state.is_fixed_library_path(working_path):
+            c_lib = app_state.resolve_music_library_for_path(working_path)
+            eff_root = c_lib["path"] if c_lib and c_lib.get("path") else app_state.MUSIC_DIR
             incoming_size = os.path.getsize(working_path)
             new_path = audio_core.organize_track_file(
                 working_path,
-                app_state.MUSIC_DIR,
+                eff_root,
                 force_title_case=False,
                 keep_largest_on_conflict=True,
                 write_nfo=False,
