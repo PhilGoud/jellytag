@@ -13,7 +13,7 @@
     <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
     <link rel="apple-touch-icon" sizes="180x180" href="/icon-180.png">
     <link rel="stylesheet" href="/static/styles.css?v=52">
-    <script src="/static/i18n.js?v=35"></script>
+    <script src="/static/i18n.js?v=37"></script>
     <script src="/static/lucide.min.js"></script>
     <script>if (!window.lucide) { var s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/lucide@latest/dist/umd/lucide.min.js"; document.head.appendChild(s); }</script>
     <style>
@@ -636,7 +636,7 @@
                                         </div>
                                         <div class="flex items-start gap-2">
                                             <i data-lucide="lock" class="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5"></i>
-                                            <span><strong class="text-white">Bibliothèques & mode Fixe :</strong> multi-bibliothèques avec renommage au clic, scan individuel et repli automatique si un dossier est absent. En mode <strong class="text-amber-300">Fixe</strong> (cadenas fermé), aucun déplacement, renommage ni écriture automatique au scan (pas de Title Case, faststart, ReplayGain, cover.jpg, folder.jpg ni album.nfo partagé) ; les éditions manuelles écrivent tags et pochettes uniquement dans les métadonnées embarquées sur place.</span>
+                                            <span><strong class="text-white">Bibliothèques & mode Fixe :</strong> multi-bibliothèques avec renommage au clic, scan individuel et repli automatique si un dossier est absent. En mode <strong class="text-amber-300">Fixe</strong> (cadenas fermé), aucun déplacement, renommage ni écriture automatique au scan (pas de Title Case, faststart, ReplayGain, cover.jpg, folder.jpg, album.nfo, artist.nfo ni .lrc) ; les éditions manuelles écrivent tags, pochettes et paroles uniquement dans les métadonnées embarquées sur place (aucun fichier externe).</span>
                                         </div>
                                         <div class="flex items-start gap-2">
                                             <i data-lucide="rotate-ccw" class="w-3.5 h-3.5 text-purple-400 shrink-0 mt-0.5"></i>
@@ -1858,7 +1858,7 @@
     
     <!-- Appels JS -->
     <script src="/static/media-badges.js?v=12"></script>
-    <script src="/static/auth-navigation.js?v=12"></script>
+    <script src="/static/auth-navigation.js?v=13"></script>
     <script src="/static/scan-import-history.js?v=18"></script>
     <script src="/static/ytdlp-direct.js?v=14"></script>
     <script src="/static/duplicates.js?v=23"></script>
@@ -1909,32 +1909,62 @@
     <iframe id="help-modal-iframe" src="about:blank" class="flex-1 min-h-0 w-full border-0 bg-[#090e1a]"></iframe>
 </div>
 <script>
-function openHelpModal() {
+const VALID_HELP_PAGES = new Set(["index", "library", "editing", "files", "tools", "troubleshooting"]);
+window.ACTIVE_HELP_PAGE = "";
+
+function openHelpModal(pageId, syncUrl = true) {
     const modal = document.getElementById("help-fullscreen-modal");
     const iframe = document.getElementById("help-modal-iframe");
     const langBtn = document.getElementById("help-modal-lang-btn");
     if (!modal || !iframe) return;
+    const cleanPage = String(pageId || window.ACTIVE_HELP_PAGE || "index").trim().toLowerCase();
+    const safePage = VALID_HELP_PAGES.has(cleanPage) ? cleanPage : "index";
+    window.ACTIVE_HELP_PAGE = safePage;
     const lang = (document.getElementById("lang-toggle-btn")?.textContent || "fr").trim().toLowerCase();
     if (langBtn) langBtn.textContent = lang.toUpperCase();
-    iframe.src = `/static/help/index.html?lang=${encodeURIComponent(lang)}&embed=1`;
+    const targetSrc = `/static/help/${safePage}.html?lang=${encodeURIComponent(lang)}&embed=1`;
+    if (!iframe.src.endsWith(targetSrc)) {
+        iframe.src = targetSrc;
+    }
+    const wasHidden = modal.classList.contains("hidden");
     modal.classList.remove("hidden");
     modal.classList.add("flex");
-    document.body.dataset.helpPrevOverflow = document.body.style.overflow || "";
-    document.documentElement.dataset.helpPrevOverflow = document.documentElement.style.overflow || "";
-    document.body.style.overflow = "hidden";
-    document.documentElement.style.overflow = "hidden";
+    if (wasHidden) {
+        document.body.dataset.helpPrevOverflow = document.body.style.overflow || "";
+        document.documentElement.dataset.helpPrevOverflow = document.documentElement.style.overflow || "";
+        document.body.style.overflow = "hidden";
+        document.documentElement.style.overflow = "hidden";
+    }
+    if (syncUrl && typeof syncUrlState === "function") {
+        syncUrlState(true);
+    }
     if (typeof lucide !== "undefined") lucide.createIcons();
 }
-function closeHelpModal() {
+function onHelpPageChange(pageId) {
+    const cleanPage = String(pageId || "index").trim().toLowerCase();
+    const safePage = VALID_HELP_PAGES.has(cleanPage) ? cleanPage : "index";
+    const changed = window.ACTIVE_HELP_PAGE !== safePage;
+    window.ACTIVE_HELP_PAGE = safePage;
+    if (typeof syncUrlState === "function") {
+        syncUrlState(changed);
+    }
+}
+function closeHelpModal(syncUrl = true) {
     const modal = document.getElementById("help-fullscreen-modal");
     const iframe = document.getElementById("help-modal-iframe");
     if (!modal) return;
+    const wasOpen = !modal.classList.contains("hidden");
+    window.ACTIVE_HELP_PAGE = "";
     modal.classList.add("hidden");
     modal.classList.remove("flex");
     if (iframe) iframe.src = "about:blank";
     document.body.style.overflow = document.body.dataset.helpPrevOverflow || "";
     document.documentElement.style.overflow = document.documentElement.dataset.helpPrevOverflow || "";
+    if (wasOpen && syncUrl && typeof syncUrlState === "function") {
+        syncUrlState(true);
+    }
 }
+window.onHelpPageChange = onHelpPageChange;
 function toggleHelpModalLang() {
     const iframe = document.getElementById("help-modal-iframe");
     if (iframe?.contentWindow?.toggleHelpLang) {

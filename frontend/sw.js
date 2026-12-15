@@ -1,4 +1,4 @@
-const CACHE_NAME = "jellytag-pwa-v124";
+const CACHE_NAME = "jellytag-pwa-v127";
 const PRECACHE_URLS = [
   "/",
   "/static/manifest.json",

@@ -100,6 +100,9 @@ function buildHelpLayout(pageId) {
     }
 
     applyHelpLang(CURRENT_HELP_LANG);
+    if (IS_HELP_EMBED && window.parent && typeof window.parent.onHelpPageChange === "function") {
+        window.parent.onHelpPageChange(pageId);
+    }
     if (typeof lucide !== "undefined") lucide.createIcons();
 }
 

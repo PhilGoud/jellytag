@@ -543,7 +543,7 @@ def _is_fixed_library_path(path_str: str | None) -> bool:
 
 
 def write_lrc_file(filepath: str, content: str) -> bool:
-    if _is_path_readonly(filepath):
+    if _is_path_readonly(filepath) or _is_fixed_library_path(filepath):
         return False
     """Écrit le fichier .lrc (UTF-8) nettoyé à côté de la piste, ou le supprime si vide."""
     if not filepath:
@@ -672,8 +672,10 @@ def write_embedded_lyrics(filepath: str, content: str) -> bool:
                 audio_id3.tags.add(USLT(encoding=3, lang="und", desc="", text=clean))
             audio_id3.save(v2_version=3)
             return bool(clean)
-        elif ext in ("flac", "ogg"):
-            audio = FLAC(filepath) if ext == "flac" else OggVorbis(filepath)
+        elif ext in ("flac", "ogg", "opus"):
+            audio = FLAC(filepath) if ext == "flac" else (OggVorbis(filepath) if ext == "ogg" else (OggOpus(filepath) if OggOpus else None))
+            if audio is None:
+                return False
             for key in ("lyrics", "syncedlyrics", "unsyncedlyrics"):
                 if key in audio:
                     del audio[key]
@@ -698,7 +700,12 @@ def write_embedded_lyrics(filepath: str, content: str) -> bool:
     return False
 
 def extract_lyrics(filepath: str) -> tuple[str, str]:
-    """Retourne (texte, source) avec source dans ('lrc', 'tags', ''). Priorité au fichier .lrc."""
+    """Retourne (texte, source) avec source dans ('lrc', 'tags', ''). Priorité au fichier .lrc (hors mode Fixe)."""
+    if _is_fixed_library_path(filepath):
+        tag_txt = extract_embedded_lyrics(filepath).strip()
+        if tag_txt:
+            return tag_txt, "tags"
+        return "", ""
     lrc_txt = read_lrc_file(filepath).strip()
     if lrc_txt:
         return lrc_txt, "lrc"
@@ -724,8 +731,10 @@ def has_synced_lyrics(filepath: str) -> bool:
 def write_lyrics(filepath: str, content: str) -> bool:
     if _is_path_readonly(filepath):
         return False
-    """Écrit (ou supprime si vide) les paroles nettoyées à la fois dans le fichier .lrc et dans les tags audio."""
+    """Écrit (ou supprime si vide) les paroles nettoyées dans le fichier .lrc et les tags audio (tags seuls en mode Fixe)."""
     clean = sanitize_lyrics_text(content or "")
+    if _is_fixed_library_path(filepath):
+        return write_embedded_lyrics(filepath, clean)
     if not clean:
         delete_lrc_file(filepath)
         write_embedded_lyrics(filepath, "")
@@ -738,6 +747,9 @@ def sync_lyrics_bidirectional(filepath: str) -> tuple[bool, bool]:
     """Nettoie (URLs, &nbsp;, HTML) et synchronise les paroles entre .lrc et tags embarqués."""
     if not filepath or not os.path.isfile(filepath):
         return False, False
+    if _is_fixed_library_path(filepath):
+        emb_txt = sanitize_lyrics_text(extract_embedded_lyrics(filepath) or "")
+        return bool(emb_txt), is_synced_lyrics(emb_txt)
     raw_lrc = read_lrc_file(filepath).replace("\r\n", "\n").replace("\r", "\n").strip()
     raw_emb = extract_embedded_lyrics(filepath).replace("\r\n", "\n").replace("\r", "\n").strip()
     if not raw_lrc and not raw_emb:

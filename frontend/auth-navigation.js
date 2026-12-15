@@ -144,6 +144,9 @@ function syncUrlState(push = false) {
     if (typeof SELECTED_LIBRARY_ID !== "undefined" && String(SELECTED_LIBRARY_ID || "").trim()) {
         params.set("library", String(SELECTED_LIBRARY_ID).trim());
     }
+    if (typeof window.ACTIVE_HELP_PAGE === "string" && window.ACTIVE_HELP_PAGE.trim()) {
+        params.set("help", window.ACTIVE_HELP_PAGE.trim());
+    }
     const qs = params.toString();
     const newUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
     if (`${window.location.pathname}${window.location.search}` === newUrl) return;
@@ -315,6 +318,13 @@ async function applyUrlState(scrollTop = false) {
         }
         await setLibraryView(targetView, { preserveLocalFilters: true });
         switchTab(targetTab, { pushHistory: false, scrollTop });
+
+        const helpParam = (params.get("help") || "").trim().toLowerCase();
+        if (helpParam && typeof openHelpModal === "function") {
+            openHelpModal(helpParam, false);
+        } else if (typeof closeHelpModal === "function") {
+            closeHelpModal(false);
+        }
 
         if (hasSharedPayload) {
             const inputVal = sharedUrl || sharedRawQuery;
