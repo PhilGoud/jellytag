@@ -1100,7 +1100,7 @@ function renderDuplicateTrackSide(item, side, pair, pairSig, isInteractive) {
             <div class="flex items-center sm:items-start gap-2 sm:gap-3">
                 ${coverHtml}
                 <div class="min-w-0 flex-1 space-y-0.5 sm:space-y-1">
-                    <div class="text-xs sm:text-sm font-bold text-white leading-tight sm:leading-snug truncate sm:line-clamp-2">${item.track_number && item.track_number !== "0" ? `<span class="text-slate-400 font-mono text-xs mr-1">#${escapeHtml(item.track_number)}</span>` : ""}${escapeHtml(item.title || item.filename || "Titre inconnu")}</div>
+                    <div class="text-xs sm:text-sm font-bold text-white leading-tight sm:leading-snug truncate sm:line-clamp-2">${item.track_number && item.track_number !== "0" ? `<span class="text-slate-400 font-mono text-xs mr-1">#${escapeHtml(item.track_number)}</span>` : ""}${escapeHtml(item.title || item.filename || "Titre inconnu")}${(item.subtitle || "").trim() ? `<span class="ml-1.5 inline-block align-middle px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 text-[10px] font-medium leading-none">${escapeHtml(item.subtitle)}</span>` : ""}</div>
                     <div class="text-[11px] sm:text-xs text-slate-300 leading-tight truncate"><i data-lucide="mic-2" class="w-3 h-3 inline mr-1 text-slate-500"></i>${escapeHtml(item.artist || "Artiste inconnu")}</div>
                     <div class="text-[11px] sm:text-xs text-slate-400 leading-tight truncate"><i data-lucide="disc" class="w-3 h-3 inline mr-1 text-slate-500"></i>${escapeHtml(item.album || "Album inconnu")}${item.year ? ` (${escapeHtml(item.year)})` : ""}</div>
                 </div>

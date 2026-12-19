@@ -335,7 +335,7 @@ function setModalMode(mode) {
         searchTrackCoverBtn.classList.remove("hidden");
     }
 
-    ["modal-title", "modal-track-num", "modal-bpm"].forEach(id => {
+    ["modal-title", "modal-subtitle", "modal-track-num", "modal-bpm"].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.disabled = isAlbum;
     });
@@ -1192,6 +1192,11 @@ async function openTagModal(trackId, options = {}) {
     const genreEl = document.getElementById("modal-genre");
 
     titleEl.value = t.title || "";
+    const subtitleElSingle = document.getElementById("modal-subtitle");
+    if (subtitleElSingle) {
+        subtitleElSingle.value = t.subtitle || "";
+        subtitleElSingle.placeholder = typeof window.t === "function" ? window.t("Live, Instrumental,...") : "Live, Instrumental,...";
+    }
     artistEl.value = t.artist || "";
     albumArtistEl.value = t.album_artist || t.artist || "";
     albumEl.value = t.album || "";
@@ -1506,6 +1511,11 @@ function openBatchTracksModal(trackObjs, options = {}) {
 
     titleEl.value = "";
     titleEl.placeholder = isTracksBatch ? "Non modifiable en édition groupée" : "Non modifiable en vue album";
+    const subtitleElBatch = document.getElementById("modal-subtitle");
+    if (subtitleElBatch) {
+        subtitleElBatch.value = "";
+        subtitleElBatch.placeholder = isTracksBatch ? "Non modifiable en édition groupée" : "Non modifiable en vue album";
+    }
     trackNumEl.value = "";
     trackNumEl.placeholder = "—";
 
@@ -1988,6 +1998,7 @@ function resetTagModalFullState(discardStaged = true) {
 
     [
         "modal-title",
+        "modal-subtitle",
         "modal-artist",
         "modal-album-artist",
         "modal-album",
@@ -1999,7 +2010,9 @@ function resetTagModalFullState(discardStaged = true) {
         const el = document.getElementById(id);
         if (!el) return;
         el.value = "";
-        el.placeholder = "";
+        el.placeholder = id === "modal-subtitle"
+            ? (typeof window.t === "function" ? window.t("Live, Instrumental,...") : "Live, Instrumental,...")
+            : "";
         el.disabled = false;
         el.classList.remove(
             "ring-2",
@@ -2970,6 +2983,7 @@ async function saveModalTags() {
         const directJobId = PENDING_DIRECT_DOWNLOAD?.jobId || DIRECT_ACTIVE_JOB?.id;
         const overrides = {
             title: document.getElementById("modal-title").value,
+            subtitle: document.getElementById("modal-subtitle")?.value || "",
             artist: document.getElementById("modal-artist").value,
             album_artist: document.getElementById("modal-album-artist").value,
             album: document.getElementById("modal-album").value,
@@ -3023,6 +3037,7 @@ async function saveModalTags() {
     const mbAa = (document.getElementById("modal-mb-album-artist-id")?.value || "").trim();
     const payload = {
         title: document.getElementById("modal-title").value,
+        subtitle: document.getElementById("modal-subtitle")?.value || "",
         artist: document.getElementById("modal-artist").value,
         album_artist: document.getElementById("modal-album-artist").value,
         album: document.getElementById("modal-album").value,

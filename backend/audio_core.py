@@ -25,7 +25,7 @@ except ImportError:
 from mutagen import File as MutagenFile
 from mutagen.easyid3 import EasyID3
 from mutagen.id3 import (
-    ID3, APIC, USLT, TXXX, TBPM, TCON, TSOP, TSO2, TSOA, TCMP, TPOS, COMM, WXXX, PRIV, ID3NoHeaderError,
+    ID3, APIC, USLT, TXXX, TBPM, TCON, TIT3, TSOP, TSO2, TSOA, TCMP, TPOS, COMM, WXXX, PRIV, ID3NoHeaderError,
 )
 from mutagen.mp3 import MP3
 from mutagen.flac import FLAC, Picture
@@ -1410,6 +1410,7 @@ def _read_audio_text_tags(filepath: str) -> dict:
         "album_artist": "",
         "album": "",
         "title": "",
+        "subtitle": "",
         "track": "",
         "year": "",
         "genre": "",
@@ -1441,6 +1442,7 @@ def _read_audio_text_tags(filepath: str) -> dict:
             tags["album_artist"] = _id3_txt("TPE2")
             tags["album"] = _id3_txt("TALB")
             tags["title"] = _id3_txt("TIT2")
+            tags["subtitle"] = _id3_txt("TIT3")
             tags["track"] = _id3_txt("TRCK").split("/")[0]
             tags["year"] = (_id3_txt("TDRC") or _id3_txt("TYER"))[:4]
             tcon = id3.get("TCON")
@@ -1476,6 +1478,7 @@ def _read_audio_text_tags(filepath: str) -> dict:
             tags["album_artist"] = str(_first_val(audio, "albumartist", ""))
             tags["album"] = str(_first_val(audio, "album", ""))
             tags["title"] = str(_first_val(audio, "title", ""))
+            tags["subtitle"] = str(_first_val(audio, "subtitle", "") or _first_val(audio, "version", "")).strip()
             tags["track"] = str(_first_val(audio, "tracknumber", "")).split("/")[0]
             tags["year"] = str(_first_val(audio, "date", ""))[:4]
             tags["genre"] = normalize_genre(list(audio.get("genre") or []))
@@ -1493,6 +1496,14 @@ def _read_audio_text_tags(filepath: str) -> dict:
             tags["album_artist"] = str(_first_val(audio.tags, "aART", ""))
             tags["album"] = str(_first_val(audio.tags, "\xa9alb", ""))
             tags["title"] = str(_first_val(audio.tags, "\xa9nam", ""))
+            for _sub_k in ("----:com.apple.iTunes:SUBTITLE", "----:com.apple.iTunes:subtitle", "----:com.apple.iTunes:VERSION"):
+                _svals = audio.tags.get(_sub_k)
+                if _svals:
+                    _raw_sb = _svals[0]
+                    _sub_str = bytes(_raw_sb).decode("utf-8", errors="ignore").strip() if isinstance(_raw_sb, (bytes, bytearray)) else str(_raw_sb).strip()
+                    if _sub_str:
+                        tags["subtitle"] = _sub_str
+                        break
             trkn = _first_val(audio.tags, "trkn", (0, 0))
             if isinstance(trkn, (list, tuple)) and len(trkn) > 0 and trkn[0]:
                 tags["track"] = str(trkn[0])
@@ -1552,6 +1563,7 @@ def get_tags(filepath: str) -> dict:
         "album_artist": "",
         "album": "",
         "title": "",
+        "subtitle": "",
         "track": "",
         "year": "",
         "genre": "",
@@ -2091,6 +2103,13 @@ def update_tags_and_cover(filepath: str, new_tags: dict, cover_bytes: bytes = No
                 audio_id3.tags.add(TCON(encoding=3, text=g_list))
             id3_dirty = True
 
+        if "subtitle" in new_tags and new_tags["subtitle"] is not None:
+            sub_val = str(new_tags["subtitle"]).strip()
+            audio_id3.tags.delall("TIT3")
+            if sub_val:
+                audio_id3.tags.add(TIT3(encoding=3, text=sub_val))
+            id3_dirty = True
+
         if "bpm" in new_tags and new_tags["bpm"] is not None:
             bpm_int = normalize_bpm(new_tags["bpm"])
             audio_id3.tags.delall("TBPM")
@@ -2139,6 +2158,7 @@ def update_tags_and_cover(filepath: str, new_tags: dict, cover_bytes: bytes = No
             "album_artist": "albumartist",
             "album": "album",
             "title": "title",
+            "subtitle": "subtitle",
             "track_number": "tracknumber",
             "year": "date",
         }
@@ -2215,6 +2235,13 @@ def update_tags_and_cover(filepath: str, new_tags: dict, cover_bytes: bytes = No
                 audio.tags["\xa9gen"] = g_list
             elif "\xa9gen" in audio.tags:
                 del audio.tags["\xa9gen"]
+        if "subtitle" in new_tags and new_tags["subtitle"] is not None:
+            sub_val = str(new_tags["subtitle"]).strip()
+            sub_atom = "----:com.apple.iTunes:SUBTITLE"
+            if sub_val:
+                audio.tags[sub_atom] = [MP4FreeForm(sub_val.encode("utf-8"))]
+            elif sub_atom in audio.tags:
+                del audio.tags[sub_atom]
         if "bpm" in new_tags and new_tags["bpm"] is not None:
             bpm_int = normalize_bpm(new_tags["bpm"])
             if bpm_int > 0:
@@ -2256,6 +2283,7 @@ def update_tags_and_cover(filepath: str, new_tags: dict, cover_bytes: bytes = No
                 "album_artist": "albumartist",
                 "album": "album",
                 "title": "title",
+                "subtitle": "subtitle",
                 "track_number": "tracknumber",
                 "year": "date",
             }
@@ -2370,6 +2398,8 @@ def organize_track_file(filepath: str, base_music_dir: str, force_title_case: bo
     artist = clean_filename(raw_artist) or "Artiste Inconnu"
     album = clean_filename(raw_album) or "Album Inconnu"
     title = clean_filename(raw_title)
+    raw_subtitle = re.sub(r"^[\(\[]\s*|\s*[\)\]]$", "", str(tags.get("subtitle") or "").strip()).strip()
+    subtitle_fn = clean_filename(raw_subtitle) if raw_subtitle else ""
     t_dig = "".join(filter(str.isdigit, str(tags.get("track") or "").split("/")[0]))
     t_num = int(t_dig) if t_dig else 0
     t_fmt = f"{t_num:02d}" if t_num > 0 else ""
@@ -2386,7 +2416,12 @@ def organize_track_file(filepath: str, base_music_dir: str, force_title_case: bo
             b_stem = _ZERO_TRACK_PREFIX_RE.sub("", b_stem).strip() or b_stem
         new_stem = clean_filename(to_title_case(b_stem)) if force_title_case else clean_filename(b_stem)
     else:
-        new_stem = f"{t_fmt} - {title}" if t_fmt else title
+        display_title = (
+            f"{title} ({subtitle_fn})"
+            if (subtitle_fn and not title.lower().endswith(f"({subtitle_fn.lower()})"))
+            else title
+        )
+        new_stem = f"{t_fmt} - {display_title}" if t_fmt else display_title
     target_dir = _resolve_ci_album_dir(base_music_dir, artist, album, create=True)
     target_path = os.path.join(target_dir, f"{new_stem}{ext_low}")
     if os.path.abspath(filepath) != os.path.abspath(target_path):

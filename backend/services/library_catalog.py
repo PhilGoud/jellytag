@@ -319,6 +319,7 @@ def serialize_track_row(t: models.TrackCache) -> dict:
         "filepath": t.filepath or "",
         "filename": t.filename or "",
         "title": t.title or "",
+        "subtitle": t.subtitle or "",
         "artist": t.artist or "",
         "album_artist": t.album_artist or "",
         "album": t.album or "",
@@ -482,7 +483,7 @@ def _get_versioned_catalog_snapshot(db: Session, library_id: int | None = None) 
 
     sql_q = """
         SELECT
-            id, library_id, filepath, filename, title, artist, album_artist, album,
+            id, library_id, filepath, filename, title, subtitle, artist, album_artist, album,
             track_number, year, genre, bitrate, duration, file_size,
             codec, quality_tier, has_cover, cover_hash, cover_dimensions,
             cover_min_dim, is_low_cover, has_nfo, has_lrc, has_synced_lrc,
@@ -507,6 +508,7 @@ def _get_versioned_catalog_snapshot(db: Session, library_id: int | None = None) 
 
     for r in raw_rows:
         title_s = r["title"] or ""
+        subtitle_s = r["subtitle"] or ""
         artist_s = r["artist"] or ""
         album_s = r["album"] or ""
         filename_s = r["filename"] or ""
@@ -523,6 +525,7 @@ def _get_versioned_catalog_snapshot(db: Session, library_id: int | None = None) 
             "filepath": r["filepath"] or "",
             "filename": filename_s,
             "title": title_s,
+            "subtitle": subtitle_s,
             "artist": artist_s,
             "album_artist": r["album_artist"] or "",
             "album": album_s,
@@ -702,6 +705,7 @@ def build_library_view(
             return True
         fields = [
             t.get("title") or "",
+            t.get("subtitle") or "",
             t.get("artist") or "",
             t.get("album_artist") or "",
             t.get("album") or "",
@@ -736,6 +740,7 @@ def build_library_view(
                 a.get("album") or "",
                 a.get("artist") or "",
                 *[tr.get("title") or "" for tr in a["tracks"]],
+                *[tr.get("subtitle") or "" for tr in a["tracks"]],
                 *[tr.get("artist") or "" for tr in a["tracks"]],
             ],
             search_tokens,

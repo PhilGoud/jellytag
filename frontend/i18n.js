@@ -346,6 +346,9 @@
         // Colonnes, Qualité & Tris
         "Pochette": "Cover",
         "Titre": "Title",
+        "Version": "Version",
+        "Live, Instrumental,...": "Live, Instrumental,...",
+        "Tag de version / sous-titre (TIT3 en ID3, SUBTITLE en Vorbis/MP4)": "Version / subtitle tag (TIT3 in ID3, SUBTITLE in Vorbis/MP4)",
         "Artiste": "Artist",
         "Artiste de l'album": "Album artist",
         "Album": "Album",

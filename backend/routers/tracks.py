@@ -28,6 +28,7 @@ def _is_fixed_library_filepath(fp: str) -> bool:
 
 class TrackUpdate(BaseModel):
     title: Optional[str] = None
+    subtitle: Optional[str] = None
     artist: Optional[str] = None
     album_artist: Optional[str] = None
     album: Optional[str] = None
@@ -317,6 +318,7 @@ def resolve_track_for_edit(
                 filepath=disk_path,
                 filename=os.path.basename(disk_path),
                 title=fresh["title"],
+                subtitle=fresh.get("subtitle") or "",
                 artist=fresh["artist"],
                 album_artist=fresh["album_artist"],
                 album=fresh["album"],
@@ -813,6 +815,8 @@ def update_track(
         exclude_unset=True,
         exclude={"cover_url", "inherit_cover_track_id", "remove_cover", "lyrics", "filepath", "staged_audio_id", "target_library_id"},
     )
+    if "subtitle" in update_dict and update_dict["subtitle"] is not None:
+        update_dict["subtitle"] = str(update_dict["subtitle"]).strip()
     if "album" in update_dict and update_dict["album"] is not None:
         update_dict["album"] = audio_core.normalize_album_name(update_dict["album"])
         # Protection anti-collision Jellyfin : si l'album est renommé manuellement sans nouvel UUID fourni, on retire l'ancien UUID d'album
@@ -941,6 +945,7 @@ def update_track(
 
         full_tags = {
             "title": update_dict.get("title") if "title" in update_dict else (track.title or ""),
+            "subtitle": update_dict.get("subtitle") if "subtitle" in update_dict else (track.subtitle or ""),
             "artist": update_dict.get("artist") if "artist" in update_dict else (track.artist or ""),
             "album_artist": update_dict.get("album_artist") if "album_artist" in update_dict else (track.album_artist or ""),
             "album": update_dict.get("album") if "album" in update_dict else audio_core.normalize_album_name(track.album or ""),
@@ -1094,6 +1099,7 @@ def update_track(
 
     fresh = audio_core.get_tags(new_filepath)
     track.title = fresh["title"]
+    track.subtitle = fresh.get("subtitle") or ""
     track.artist = fresh["artist"]
     track.album_artist = fresh["album_artist"]
     track.album = fresh["album"]
@@ -1540,6 +1546,7 @@ def restore_deleted_track(
         filepath=orig_path,
         filename=os.path.basename(orig_path),
         title=tags["title"],
+        subtitle=tags.get("subtitle") or "",
         artist=tags["artist"],
         album_artist=tags["album_artist"],
         album=tags["album"],

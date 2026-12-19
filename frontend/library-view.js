@@ -813,7 +813,7 @@ function openCoverLightbox(trackId, fallbackMeta = null) {
     if (!t || !t.has_cover) return;
     const dimLabel = formatDimensions(t.cover_dimensions || fallbackMeta?.cover_dimensions || "");
     document.getElementById("lightbox-img").src = `/api/tracks/${trackId}/cover?ts=${COVER_CACHE_TS}`;
-    document.getElementById("lightbox-title").textContent = t.title || t.filename || "";
+    document.getElementById("lightbox-title").textContent = t.subtitle ? `${t.title || t.filename || ""} (${t.subtitle})` : (t.title || t.filename || "");
     document.getElementById("lightbox-subtitle").textContent = `${t.artist || "Artiste inconnu"}${t.album ? ` — ${t.album}` : ""}${dimLabel ? ` • ${dimLabel}` : ""}`;
     document.getElementById("cover-lightbox").classList.remove("hidden");
     lucide.createIcons();
@@ -1080,6 +1080,10 @@ async function renderLibrary(options = {}) {
                             ? `<span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-mono text-[10px] shrink-0">#${escapeHtml(t.track_number)}</span>`
                             : ``;
 
+                        const subtitlePillM = (t.subtitle || "").trim()
+                            ? `<span class="px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 text-[10px] font-medium shrink-0 max-w-[120px] truncate" title="${escapeHtml(t.subtitle)}">${escapeHtml(t.subtitle)}</span>`
+                            : ``;
+
                         const titleHtml = t.title
                             ? `<span class="text-white font-semibold text-sm truncate">${escapeHtml(t.title)}</span>`
                             : `<span class="text-orange-400 italic text-sm">Titre manquant</span>`;
@@ -1100,6 +1104,7 @@ async function renderLibrary(options = {}) {
                                     <div class="flex items-center gap-1.5 min-w-0">
                                         ${trackNumPill}
                                         ${titleHtml}
+                                        ${subtitlePillM}
                                     </div>
                                     <div class="text-xs truncate">
                                         ${artistHtml} <span class="text-slate-600 mx-1">•</span> ${albumHtml}${t.year && t.year.trim() && t.year.trim() !== "0000" ? ` <span class="text-slate-500 font-mono">(${escapeHtml(t.year.trim())})</span>` : ""}
@@ -1266,8 +1271,12 @@ async function renderLibrary(options = {}) {
                             ? `<span class="text-slate-400 font-mono text-xs">${escapeHtml(t.track_number)}</span>`
                             : `<span class="text-slate-600 font-mono text-xs">—</span>`;
 
+                        const subtitlePillD = (t.subtitle || "").trim()
+                            ? `<span class="px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 text-[10px] font-medium shrink-0 max-w-[130px] truncate" title="${escapeHtml(t.subtitle)}">${escapeHtml(t.subtitle)}</span>`
+                            : ``;
+
                         const titleDisplay = t.title
-                            ? `<span class="text-white font-medium text-xs block truncate" title="${escapeHtml(t.title)}">${escapeHtml(t.title)}</span>`
+                            ? `<div class="flex items-center gap-1.5 min-w-0"><span class="text-white font-medium text-xs truncate" title="${escapeHtml(t.title)}">${escapeHtml(t.title)}</span>${subtitlePillD}</div>`
                             : `<span class="text-orange-400/80 italic text-xs block">Titre manquant</span>`;
 
                         const artistBtnIcon = canOpenArtist

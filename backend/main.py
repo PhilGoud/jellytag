@@ -210,6 +210,7 @@ def ensure_db_indexes(db: Session):
         "ALTER TABLE tracks ADD COLUMN IF NOT EXISTS file_size BIGINT DEFAULT 0;",
         "ALTER TABLE tracks ADD COLUMN IF NOT EXISTS has_lrc BOOLEAN;",
         "ALTER TABLE tracks ADD COLUMN IF NOT EXISTS has_synced_lrc BOOLEAN;",
+        "ALTER TABLE tracks ADD COLUMN IF NOT EXISTS subtitle VARCHAR DEFAULT '';",
         "ALTER TABLE tracks ADD COLUMN IF NOT EXISTS bpm INTEGER DEFAULT 0;",
         "ALTER TABLE tracks ADD COLUMN IF NOT EXISTS mb_track_id VARCHAR DEFAULT '';",
         "ALTER TABLE tracks ADD COLUMN IF NOT EXISTS mb_album_id VARCHAR DEFAULT '';",

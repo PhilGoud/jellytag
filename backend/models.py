@@ -29,6 +29,7 @@ class TrackCache(Base):
     filename = Column(String)
 
     title = Column(String, index=True, default="")
+    subtitle = Column(String, default="")
     artist = Column(String, index=True, default="")
     album_artist = Column(String, index=True, default="")
     album = Column(String, index=True, default="")

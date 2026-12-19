@@ -82,6 +82,7 @@ def detect_duplicates(
         return {
             "id": row[f"id_{prefix}"],
             "title": row[f"title_{prefix}"] or "",
+            "subtitle": row[f"subtitle_{prefix}"] or "",
             "artist": row[f"artist_{prefix}"] or "",
             "album": row[f"album_{prefix}"] or "",
             "track_number": row[f"track_{prefix}"] or "",
@@ -135,6 +136,7 @@ def detect_duplicates(
                  AND t1.norm_title % t2.norm_title
                 WHERE length(t1.norm_title) >= 2
                   AND length(t2.norm_title) >= 2
+                  AND trim(regexp_replace(lower(unaccent(coalesce(t1.subtitle, ''))), '[^a-z0-9]+', ' ', 'g')) = trim(regexp_replace(lower(unaccent(coalesce(t2.subtitle, ''))), '[^a-z0-9]+', ' ', 'g'))
             ),
             top_pairs AS (
                 SELECT
@@ -150,11 +152,11 @@ def detect_duplicates(
             )
             SELECT
                 round((p.final_sim * 100)::numeric, 1) AS sim,
-                t1.id AS id_a, t1.library_id AS lib_a, t1.artist AS artist_a, t1.title AS title_a, t1.album AS album_a,
+                t1.id AS id_a, t1.library_id AS lib_a, t1.artist AS artist_a, t1.title AS title_a, t1.subtitle AS subtitle_a, t1.album AS album_a,
                 t1.track_number AS track_a, t1.year AS year_a, t1.bitrate AS bitrate_a, t1.duration AS dur_a,
                 t1.has_cover AS cover_a, t1.cover_dimensions AS cdim_a, t1.has_nfo AS nfo_a,
                 t1.filepath AS path_a, t1.filename AS file_a, t1.file_size AS size_a,
-                t2.id AS id_b, t2.library_id AS lib_b, t2.artist AS artist_b, t2.title AS title_b, t2.album AS album_b,
+                t2.id AS id_b, t2.library_id AS lib_b, t2.artist AS artist_b, t2.title AS title_b, t2.subtitle AS subtitle_b, t2.album AS album_b,
                 t2.track_number AS track_b, t2.year AS year_b, t2.bitrate AS bitrate_b, t2.duration AS dur_b,
                 t2.has_cover AS cover_b, t2.cover_dimensions AS cdim_b, t2.has_nfo AS nfo_b,
                 t2.filepath AS path_b, t2.filename AS file_b, t2.file_size AS size_b
@@ -292,6 +294,7 @@ def detect_duplicates(
                         "id": x.id,
                         "track_number": x.track_number or "",
                         "title": x.title or x.filename,
+                        "subtitle": x.subtitle or "",
                         "filename": x.filename,
                         "filepath": x.filepath or "",
                         "duration": x.duration or 0.0,
@@ -401,6 +404,7 @@ def detect_duplicates(
                 "id": t.id,
                 "track_number": t.track_number or "",
                 "title": t.title or t.filename,
+                "subtitle": t.subtitle or "",
                 "album": (t.album or "").strip(),
                 "filename": t.filename,
                 "filepath": t.filepath or "",
@@ -466,17 +470,18 @@ def detect_duplicates(
             )
             SELECT
                 round((m.sim_ratio * 100)::numeric, 1) AS sim,
-                t1.id AS id_a, t1.library_id AS lib_a, t1.artist AS artist_a, t1.title AS title_a, t1.album AS album_a,
+                t1.id AS id_a, t1.library_id AS lib_a, t1.artist AS artist_a, t1.title AS title_a, t1.subtitle AS subtitle_a, t1.album AS album_a,
                 t1.track_number AS track_a, t1.year AS year_a, t1.bitrate AS bitrate_a, t1.duration AS dur_a,
                 t1.has_cover AS cover_a, t1.cover_dimensions AS cdim_a, t1.has_nfo AS nfo_a,
                 t1.filepath AS path_a, t1.filename AS file_a, t1.file_size AS size_a,
-                t2.id AS id_b, t2.library_id AS lib_b, t2.artist AS artist_b, t2.title AS title_b, t2.album AS album_b,
+                t2.id AS id_b, t2.library_id AS lib_b, t2.artist AS artist_b, t2.title AS title_b, t2.subtitle AS subtitle_b, t2.album AS album_b,
                 t2.track_number AS track_b, t2.year AS year_b, t2.bitrate AS bitrate_b, t2.duration AS dur_b,
                 t2.has_cover AS cover_b, t2.cover_dimensions AS cdim_b, t2.has_nfo AS nfo_b,
                 t2.filepath AS path_b, t2.filename AS file_b, t2.file_size AS size_b
             FROM matched_ids m
             JOIN tracks t1 ON t1.id = m.tid_a
             JOIN tracks t2 ON t2.id = m.tid_b
+            WHERE trim(regexp_replace(lower(unaccent(coalesce(t1.subtitle, ''))), '[^a-z0-9]+', ' ', 'g')) = trim(regexp_replace(lower(unaccent(coalesce(t2.subtitle, ''))), '[^a-z0-9]+', ' ', 'g'))
             ORDER BY m.sim_ratio DESC;
         """), {"thresh": ratio_thresh}).mappings().all()
 

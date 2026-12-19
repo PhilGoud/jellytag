@@ -1771,6 +1771,7 @@ def run_scan_job(force_rebuild: bool = False, organize: bool = True, imported_ma
                     track.library_id = int(cur_li["id"])
                 track.filename = os.path.basename(filepath)
                 track.title = tags["title"]
+                track.subtitle = tags.get("subtitle") or ""
                 track.artist = tags["artist"]
                 track.album_artist = tags["album_artist"]
                 track.album = tags["album"]
