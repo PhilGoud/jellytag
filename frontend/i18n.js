@@ -346,6 +346,8 @@
         // Colonnes, Qualité & Tris
         "Pochette": "Cover",
         "Titre": "Title",
+        "Suppression en attente": "Deletion pending",
+        "Toucher pour choisir": "Tap to choose",
         "Version": "Version",
         "Live, Instrumental,...": "Live, Instrumental,...",
         "Tag de version / sous-titre (TIT3 en ID3, SUBTITLE en Vorbis/MP4)": "Version / subtitle tag (TIT3 in ID3, SUBTITLE in Vorbis/MP4)",
@@ -889,6 +891,11 @@
         [/^Précédent\s*:\s*(.+)$/i, (m) => `Previous: ${m[1]}`],
 
         [/^(\d+) lignes?$/, (_, n) => `${n} ${Number(n) > 1 ? "lines" : "line"}`],
+        [/^(Synchronisées \(\.lrc\)|Texte)\s*•\s*(\d+)\s*lignes?\s*\(brouillon\)$/i, (_, kind, n) => `${/sync/i.test(kind) ? "Synced (.lrc)" : "Text"} • ${n} ${Number(n) > 1 ? "lines" : "line"} (draft)`],
+        [/^(Fichier \.lrc|Tags audio|Présentes)(\s*•\s*sync)?\s*•\s*(\d+)\s*lignes?$/i, (_, src, sync, n) => {
+            const srcEn = /fichier/i.test(src) ? ".lrc file" : (/tags/i.test(src) ? "Audio tags" : "Present");
+            return `${srcEn}${sync ? " • sync" : ""} • ${n} ${Number(n) > 1 ? "lines" : "line"}`;
+        }],
         [/^Calcul de la taille sur (\d+) fichiers?\.\.\.$/, (_, n) => `Calculating file size on ${n} ${Number(n) === 1 ? "file" : "files"}...`],
         [/^0 \/ (\d+) pistes vérifiées$/, (_, tot) => `0 / ${tot} tracks checked`],
         [/^Paroles vérifiées : (\d+) \/ (\d+)$/, (_, a, b) => `Lyrics checked: ${a} / ${b}`],
