@@ -6,10 +6,10 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: jellytag
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-jellypassword}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-jellytag_db_password}
       POSTGRES_DB: jellytag_db
     volumes:
-      - /DATA/AppData/jellytag/postgres_data:/var/lib/postgresql/data
+      - ${APPDATA_HOST_PATH:-./data}/postgres_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U jellytag -d jellytag_db"]
       interval: 5s
@@ -23,7 +23,8 @@ services:
     restart: unless-stopped
 
   web:
-    build: .
+    # Uncomment to build locally instead of pulling from Docker Hub
+    # build: .
     image: philgoud/jellytag:latest
     container_name: jellytag_web
     restart: unless-stopped
@@ -36,17 +37,20 @@ services:
       - "1233:1233"
     environment:
       PYTHONUNBUFFERED: "1"
-      DATABASE_URL: postgresql://jellytag:${POSTGRES_PASSWORD:-jellypassword}@db:5432/jellytag_db
-      SECRET_KEY: ${SECRET_KEY:-jellytag_secret_key_change_me}
+      DATABASE_URL: postgresql://jellytag:${POSTGRES_PASSWORD:-jellytag_db_password}@db:5432/jellytag_db
+      SECRET_KEY: ${SECRET_KEY:-generate_a_long_random_secret_key_here}
       ADMIN_USER: ${ADMIN_USER:-admin}
-      ADMIN_PASS: ${ADMIN_PASS:-jellytag}
-      MUSIC_DIR: /medias/Musique
+      ADMIN_PASS: ${ADMIN_PASS:-change_me_please}
+      MUSIC_DIR: /music
       ACOUSTID_API_KEY: ${ACOUSTID_API_KEY:-}
       JELLYFIN_URL: ${JELLYFIN_URL:-}
       JELLYFIN_API_KEY: ${JELLYFIN_API_KEY:-}
       YTDLP_POT_BASE_URL: http://ytdlp-pot:4416
+      SCAN_AT_STARTUP: ${SCAN_AT_STARTUP:-false}
     volumes:
-      - /DATA/AppData/jellytag/cache:/tmp/jellytag_covers
-      - /DATA/Musique:/medias/Musique
-      - /CAKE/Musique/ASoundMR:/medias/ASoundMR:ro
-      - /DATA/Import:/import
+      - ${APPDATA_HOST_PATH:-./data}/cache:/tmp/jellytag_covers
+      - ${MUSIC_HOST_PATH:-/path/to/your/music}:/music
+      # Optional: additional read-only library (add it in Files -> Music libraries)
+      # - /path/to/your/readonly_music:/medias/ReadOnly:ro
+      # Optional: drop-in import folder
+      # - /path/to/your/import:/import

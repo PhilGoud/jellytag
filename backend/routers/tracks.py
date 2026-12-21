@@ -1384,7 +1384,7 @@ def rename_track_field(
             f.lower().endswith(audio_core.AUDIO_EXTS) and os.path.abspath(os.path.join(album_dir, f)) not in updated_fps
             for f in os.listdir(album_dir)
         )
-        can_write_nfo = (not dir_is_fixed) or (bool(album_val) and not has_unrelated_files)
+        can_write_nfo = not dir_is_fixed
         if can_write_nfo and (os.path.exists(os.path.join(album_dir, "album.nfo")) or album_val):
             audio_core.merge_jellyfin_nfo(
                 album_dir,

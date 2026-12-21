@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, BigInteger, String, Float, Boolean, DateTime, LargeBinary
+from sqlalchemy import Column, Integer, BigInteger, String, Float, Boolean, DateTime, LargeBinary, ForeignKey
 from sqlalchemy.ext.declarative import declarative_base
 from datetime import datetime
 
@@ -152,7 +152,7 @@ class ImportHistory(Base):
 class TrackFingerprint(Base):
     __tablename__ = "track_fingerprints"
     id = Column(Integer, primary_key=True, index=True)
-    track_id = Column(Integer, unique=True, index=True)
+    track_id = Column(Integer, ForeignKey("tracks.id", ondelete="CASCADE"), unique=True, index=True, nullable=False)
     duration = Column(Float, default=0.0)
     raw_fingerprint = Column(String, default="")
     fp_bytes = Column(LargeBinary, nullable=True)

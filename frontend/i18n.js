@@ -346,6 +346,8 @@
         // Colonnes, Qualité & Tris
         "Pochette": "Cover",
         "Titre": "Title",
+        "Durée AcoustID": "AcoustID duration",
+        "prête à être scannée": "ready to be scanned",
         "Suppression en attente": "Deletion pending",
         "Toucher pour choisir": "Tap to choose",
         "Version": "Version",
@@ -791,7 +793,13 @@
         "Retirer de la liste des ignorés": "Remove from ignored list",
         "Activation refusée": "Activation rejected",
         "NFO désactivé": "NFO disabled",
-        ".lrc désactivé": ".lrc disabled"
+        ".lrc désactivé": ".lrc disabled",
+        "Lancer le scan": "Start scan",
+        "Scanner la bibliothèque « {name} »": "Scan library \"{name}\"",
+        "Texte brut": "Plain text",
+        "Charger ces paroles en texte brut (sans horodatages)": "Load these lyrics as plain text (without timestamps)",
+        "Sans timing": "No timing",
+        "Utiliser": "Use"
     };
 
     const REGEX_RULES = [
@@ -904,9 +912,12 @@
         [/^Planche (\d+) \/ (\d+)$/, (_, a, b) => `Sheet ${a} / ${b}`],
         [/^(\d+) pistes?$/, (_, n) => `${n} ${Number(n) === 1 ? "track" : "tracks"}`],
         [/^(\d+) albums?$/, (_, n) => `${n} ${Number(n) === 1 ? "album" : "albums"}`],
+        [/^(\d+) pochettes?$/, (_, n) => `${n} ${Number(n) === 1 ? "cover" : "covers"}`],
+        [/^(\d+) artistes?$/, (_, n) => `${n} ${Number(n) === 1 ? "artist" : "artists"}`],
+        [/^Bibliothèque principale( ★)? \(((\/|[A-Za-z]:\\).+)\)$/, (_, star, path) => `Main library${star || ""} (${path})`],
+        [/^Scanner la bibliothèque « (.+) »$/, (_, name) => `Scan library "${name === "Bibliothèque principale" ? "Main library" : name}"`],
         [/^(.+?) ★$/, (_, name) => `${translateText(name)} ★`],
         [/^Afficher plus \((\d+) pistes? restantes?\)$/, (_, n) => `Show more (${n} ${Number(n) === 1 ? "track" : "tracks"} remaining)`],
-        [/^(\d+) pistes?$/, (_, n) => `${n} ${Number(n) > 1 ? "tracks" : "track"}`],
         [/^Aujourd'hui à (\d{2}:\d{2})$/, (_, t) => `Today at ${t}`],
         [/^Hier à (\d{2}:\d{2})$/, (_, t) => `Yesterday at ${t}`],
         [/^Compte YouTube Music Premium vérifié • Débit max : (.+)$/, (_, b) => `Verified YouTube Music Premium account • Max bitrate: ${b}`],
@@ -962,6 +973,9 @@
         if (!el || el.nodeType !== 1) return false;
         if (el.closest("[data-i18n-ignore], #modal-filepath, #artist-modal-folder, #modal-lyrics-textarea, .dedup-filepath-box")) {
             return true;
+        }
+        if (el.closest("[data-i18n-ui]")) {
+            return false;
         }
         if (el.closest("#artist-modal-albums, #artist-discography-list")) {
             return !/^\s*(?:\d{4}\s*•\s*)?\d+\s+pistes?\s*$/i.test(el.textContent || "");
@@ -1076,7 +1090,7 @@
         if (root.nodeType === 1) {
             if ((SKIP_TAGS.has(root.tagName) && root.tagName !== "TEXTAREA")) return;
             if (root.id === "library-content" || root.id === "import-history-list") {
-                root.querySelectorAll("th, button, label, p, .italic, [title], [placeholder], [aria-label]").forEach((el) => {
+                root.querySelectorAll("th, button, label, p, .italic, [data-i18n-ui], [title], [placeholder], [aria-label]").forEach((el) => {
                     processElement(el);
                     el.childNodes.forEach((c) => {
                         if (c.nodeType === 3) processTextNode(c);

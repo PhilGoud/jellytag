@@ -17,6 +17,11 @@ MUSIC_DIR_LOCK = threading.Lock()
 MUSIC_LIBRARIES: list[dict] = []
 
 
+def get_music_libraries() -> list[dict]:
+    with MUSIC_DIR_LOCK:
+        return list(MUSIC_LIBRARIES)
+
+
 def is_path_readonly(path_str: Optional[str]) -> bool:
     if not path_str:
         return False

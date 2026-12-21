@@ -355,6 +355,8 @@ def normalize_track_title(title: str) -> tuple[str, str]:
 
 def strip_filename_duplicate_suffix(filepath: str, keep_largest_on_conflict: bool = True) -> str:
     """Retire '(1)', '(2)'... d'un nom de fichier sur disque et conserve le plus gros en cas de collision."""
+    if _is_path_readonly(filepath) or _is_fixed_library_path(filepath):
+        return filepath
     if not os.path.exists(filepath):
         return filepath
     directory = os.path.dirname(filepath)
@@ -552,30 +554,51 @@ def write_lrc_file(filepath: str, content: str) -> bool:
     if not clean:
         delete_lrc_file(filepath)
         return False
-    existing = find_lrc_file(filepath)
     target = get_lrc_filepath(filepath)
-    if existing and os.path.abspath(existing) != os.path.abspath(target):
-        try:
-            os.remove(existing)
-        except OSError:
-            pass
-    os.makedirs(os.path.dirname(target), exist_ok=True)
+    target_dir = os.path.dirname(target)
+    target_abs = os.path.abspath(target)
+    target_key = unicodedata.normalize("NFC", os.path.basename(target)).casefold()
+    if target_dir and os.path.isdir(target_dir):
+        for fname in list(os.listdir(target_dir)):
+            if not fname.lower().endswith(".lrc"):
+                continue
+            if unicodedata.normalize("NFC", fname).casefold() == target_key:
+                cand = os.path.join(target_dir, fname)
+                if os.path.isfile(cand) and os.path.abspath(cand) != target_abs:
+                    if os.path.exists(target) and os.path.samefile(cand, target):
+                        continue
+                    try:
+                        os.remove(cand)
+                    except OSError:
+                        pass
+    os.makedirs(target_dir, exist_ok=True)
     with open(target, "w", encoding="utf-8", newline="\n") as f:
         f.write(clean + "\n")
     return True
 
 def delete_lrc_file(filepath: str) -> bool:
-    if _is_path_readonly(filepath):
+    if _is_path_readonly(filepath) or _is_fixed_library_path(filepath):
         return False
-    """Supprime le fichier .lrc associé à la piste s'il existe."""
-    lrc_path = find_lrc_file(filepath)
-    if not lrc_path:
+    """Supprime le(s) fichier(s) .lrc associé(s) à la piste s'il(s) existe(nt)."""
+    if not filepath:
         return False
-    try:
-        os.remove(lrc_path)
-        return True
-    except OSError:
-        return False
+    target = get_lrc_filepath(filepath)
+    target_dir = os.path.dirname(target)
+    target_key = unicodedata.normalize("NFC", os.path.basename(target)).casefold()
+    removed = False
+    if target_dir and os.path.isdir(target_dir):
+        for fname in list(os.listdir(target_dir)):
+            if not fname.lower().endswith(".lrc"):
+                continue
+            if unicodedata.normalize("NFC", fname).casefold() == target_key:
+                cand = os.path.join(target_dir, fname)
+                if os.path.isfile(cand):
+                    try:
+                        os.remove(cand)
+                        removed = True
+                    except OSError:
+                        pass
+    return removed
 
 def extract_embedded_lyrics(filepath: str) -> str:
     """Extrait les paroles embarquées dans les tags audio (MP3 USLT/SYLT/TXXX, FLAC/OGG/OPUS, M4A ©lyr/iTunes, générique)."""
@@ -1329,7 +1352,7 @@ def sync_cover_bidirectional(filepath: str) -> bool:
     """Synchronise cover.jpg et la pochette embarquée en conservant la meilleure définition."""
     if not filepath or not os.path.isfile(filepath):
         return False
-    if _is_fixed_library_path(filepath):
+    if _is_fixed_library_path(filepath) or _is_path_readonly(filepath):
         return False
     album_dir = os.path.dirname(filepath)
     emb_bytes, emb_mime = _extract_embedded_cover_only(filepath)
@@ -2357,7 +2380,11 @@ def _resolve_ci_dir_segment(parent_dir: str, desired_name: str) -> str:
         return parent_dir
     t_key = unicodedata.normalize("NFC", desired_name).casefold()
     if os.path.isdir(parent_dir):
-        for e in os.listdir(parent_dir):
+        entries = sorted(os.listdir(parent_dir))
+        exact_path = os.path.join(parent_dir, desired_name)
+        if desired_name in entries and os.path.isdir(exact_path):
+            return exact_path
+        for e in entries:
             c = os.path.join(parent_dir, e)
             if os.path.isdir(c) and unicodedata.normalize("NFC", e).casefold() == t_key:
                 return c
@@ -2372,20 +2399,726 @@ def _move_companion_sidecars(old_dir: str, old_stem: str, target_dir: str, new_s
     if not old_dir or not os.path.isdir(old_dir) or not old_stem or not new_stem:
         return
     old_k = unicodedata.normalize("NFC", old_stem).casefold()
-    for fn in os.listdir(old_dir):
+    by_ext: dict[str, list[str]] = {}
+    for fn in sorted(os.listdir(old_dir)):
         fs, fe = os.path.splitext(fn)
         el = fe.lower()
-        if el in AUDIO_EXTS or el not in COMPANION_EXTS or fn.lower() == "album.nfo":
+        if el in AUDIO_EXTS or el not in COMPANION_EXTS or fn.lower() in ("album.nfo", "artist.nfo"):
             continue
         if unicodedata.normalize("NFC", fs).casefold() != old_k:
             continue
-        sc, dc = os.path.join(old_dir, fn), os.path.join(target_dir, f"{new_stem}{el}")
-        if os.path.isfile(sc) and os.path.abspath(sc) != os.path.abspath(dc):
-            os.remove(dc) if os.path.exists(dc) else None
-            shutil.move(sc, dc)
+        sc = os.path.join(old_dir, fn)
+        if os.path.isfile(sc):
+            by_ext.setdefault(el, []).append(sc)
+    for el, candidates in by_ext.items():
+        winner = _pick_best_sidecar(candidates)
+        winner_abs = os.path.abspath(winner)
+        dc = os.path.join(target_dir, f"{new_stem}{el}")
+        dc_abs = os.path.abspath(dc)
+        for cp in candidates:
+            if os.path.abspath(cp) != winner_abs:
+                if os.path.exists(dc) and os.path.samefile(cp, winner):
+                    continue
+                try:
+                    os.remove(cp)
+                except OSError:
+                    pass
+        if winner_abs != dc_abs:
+            try:
+                if os.path.exists(dc) and os.path.samefile(winner, dc):
+                    tmp_p = f"{winner}.case_tmp"
+                    shutil.move(winner, tmp_p)
+                    shutil.move(tmp_p, dc)
+                else:
+                    if os.path.exists(dc):
+                        os.remove(dc)
+                    shutil.move(winner, dc)
+            except OSError:
+                pass
+
+
+_SIDECAR_RECONCILE_EXTS = (".lrc", ".nfo", ".txt")
+_SIDECAR_TRACK_PREFIX_RE = re.compile(
+    r"^(?:(?:\d{1,2}\s*-\s*)?\d{1,3}\s*[-._]\s+|\d{1,2}-\d{2}\s*-\s*|\d{2}\s*-\s*)"
+)
+_SIDECAR_DUP_NUM_RE = re.compile(r"\s*\(\d{1,2}\)$")
+_NFO_TITLE_RE = re.compile(r"<title>\s*([^<]+?)\s*</title>", re.IGNORECASE)
+_LOOSE_CHARS_TABLE = str.maketrans({
+    "[": "(", "{": "(", "]": ")", "}": ")",
+    "\u2018": "'", "\u2019": "'", "\u2032": "'", "`": "'",
+    "\u2010": "-", "\u2011": "-", "\u2012": "-", "\u2013": "-", "\u2014": "-", "\u2212": "-",
+    "\u00a0": " ", "\u202f": " ",
+})
+_GENERIC_SIDECAR_TITLES = frozenset({
+    "", "unknown", "inconnu", "track", "piste", "audio", "untitled", "sans titre",
+})
+
+def _nkey_fs(s: str) -> str:
+    return unicodedata.normalize("NFC", s or "").casefold()
+
+def _nkey_abs(p: str) -> str:
+    return unicodedata.normalize("NFC", os.path.abspath(p)).casefold() if p else ""
+
+def _strip_track_prefix_text(stem: str) -> str:
+    cleaned = _SIDECAR_TRACK_PREFIX_RE.sub("", (stem or "").strip()).strip()
+    return cleaned if cleaned else (stem or "").strip()
+
+def _loose_sidecar_key(stem: str, strip_dup_num: bool = False) -> str:
+    if not stem:
+        return ""
+    val = _strip_track_prefix_text(stem)
+    if strip_dup_num:
+        val = _SIDECAR_DUP_NUM_RE.sub("", val).strip()
+    val = unicodedata.normalize("NFKC", val).translate(_LOOSE_CHARS_TABLE)
+    val = re.sub(r"[^\w()\s]", " ", val, flags=re.UNICODE)
+    val = re.sub(r"_+", " ", val)
+    val = re.sub(r"\(\s+", "(", val)
+    val = re.sub(r"\s+\)", ")", val)
+    return re.sub(r"\s+", " ", val).strip().casefold()
+
+def _lrc_quick_info(path: str) -> tuple[bool, bool]:
+    try:
+        with open(path, "r", encoding="utf-8-sig", errors="ignore") as f:
+            txt = f.read(65536).strip()
+        if not txt:
+            return False, False
+        return True, bool(is_synced_lyrics(txt))
+    except OSError:
+        return False, False
+
+def _read_bytes_safe(path: str) -> bytes | None:
+    try:
+        with open(path, "rb") as f:
+            return f.read(262144)
+    except OSError:
+        return None
+
+def _nfo_extract_title(nfo_path: str) -> str:
+    import html as _html
+    try:
+        with open(nfo_path, "r", encoding="utf-8-sig", errors="ignore") as f:
+            raw = f.read(32768)
+        m = _NFO_TITLE_RE.search(raw)
+        if m:
+            return _html.unescape(m.group(1)).strip()
+    except OSError:
+        pass
+    return ""
+
+def _pick_best_sidecar(paths: list[str], preferred_path: str | None = None) -> str:
+    pref_abs = os.path.abspath(preferred_path) if preferred_path else ""
+    def _score(cp: str) -> tuple:
+        try:
+            st = os.stat(cp)
+            sz, mt = st.st_size, st.st_mtime
+        except OSError:
+            return (False, False, 0.0, 0, False)
+        if os.path.splitext(cp)[1].lower() == ".lrc":
+            has_txt, synced = _lrc_quick_info(cp) if sz > 0 else (False, False)
+            return (has_txt, synced, mt, sz, os.path.abspath(cp) == pref_abs)
+        return (sz > 0, False, mt, sz, os.path.abspath(cp) == pref_abs)
+    return max(paths, key=_score)
+
+def _safe_replace_path(src: str, dst: str):
+    if os.path.abspath(src) == os.path.abspath(dst):
+        return
+    if os.path.exists(dst) and os.path.samefile(src, dst):
+        tmp_p = f"{src}.case_tmp"
+        idx_t = 1
+        while os.path.exists(tmp_p):
+            tmp_p = f"{src}.case_tmp_{idx_t}"
+            idx_t += 1
+        os.replace(src, tmp_p)
+        os.replace(tmp_p, dst)
+    else:
+        os.replace(src, dst)
+
+def merge_case_duplicate_dirs(base_dir: str, db=None, models_module=None) -> dict:
+    """Fusionne les dossiers en doublon de casse (garde le plus gros fichier audio en conflit)."""
+    stats = {
+        "merged_dirs": 0,
+        "moved_tracks": 0,
+        "dropped_audio": 0,
+        "relocated_map": {},
+        "deleted_paths": set(),
+        "touched_dirs": set(),
+    }
+    if not base_dir or not os.path.isdir(base_dir) or _is_path_readonly(base_dir) or _is_fixed_library_path(base_dir):
+        return stats
+
+    tc_loaded = False
+    tc_by_fp: dict[str, object] = {}
+    tc_by_norm: dict[str, object] = {}
+    db_dirty = False
+
+    def _ensure_tc():
+        nonlocal tc_loaded
+        if tc_loaded or db is None or models_module is None:
+            return
+        tc_loaded = True
+        for row in db.query(models_module.TrackCache).all():
+            if row.filepath:
+                tc_by_fp[row.filepath] = row
+                tc_by_norm[_nkey_abs(row.filepath)] = row
+
+    def _untrack(row):
+        if row is None:
+            return
+        if row.filepath in tc_by_fp and tc_by_fp[row.filepath] is row:
+            tc_by_fp.pop(row.filepath, None)
+        nk = _nkey_abs(row.filepath)
+        if nk in tc_by_norm and tc_by_norm[nk] is row:
+            tc_by_norm.pop(nk, None)
+
+    def _track_put(row):
+        if row and row.filepath:
+            tc_by_fp[row.filepath] = row
+            tc_by_norm[_nkey_abs(row.filepath)] = row
+
+    def _drop_fp(tid: int):
+        if db is not None and models_module is not None and tid:
+            db.query(models_module.TrackFingerprint).filter_by(track_id=tid).delete(synchronize_session=False)
+
+    def _relocate_track_db(old_p: str, new_p: str):
+        nonlocal db_dirty
+        _ensure_tc()
+        if not tc_loaded:
+            return
+        row = tc_by_fp.get(old_p) or tc_by_norm.get(_nkey_abs(old_p))
+        if not row:
+            return
+        existing = tc_by_fp.get(new_p) or tc_by_norm.get(_nkey_abs(new_p))
+        if existing and existing.id != row.id:
+            _untrack(existing)
+            _drop_fp(existing.id)
+            db.delete(existing)
+            db.flush()
+        _untrack(row)
+        row.filepath = new_p
+        row.filename = os.path.basename(new_p)
+        _track_put(row)
+        db_dirty = True
+
+    def _relocate_prefix_db(old_dir: str, new_dir: str):
+        nonlocal db_dirty
+        _ensure_tc()
+        if not tc_loaded:
+            return
+        prefix = os.path.abspath(old_dir).rstrip(os.sep) + os.sep
+        prefix_norm = _nkey_fs(prefix)
+        for row in list(tc_by_fp.values()):
+            fp_abs = os.path.abspath(row.filepath or "")
+            if fp_abs.startswith(prefix) or _nkey_fs(fp_abs).startswith(prefix_norm):
+                rel = fp_abs[len(prefix):]
+                old_fp = row.filepath
+                new_fp = os.path.join(new_dir, rel)
+                _relocate_track_db(old_fp, new_fp)
+                stats["relocated_map"][old_fp] = new_fp
+                stats["moved_tracks"] += 1
+                db_dirty = True
+
+    def _drop_track_db(old_p: str):
+        nonlocal db_dirty
+        _ensure_tc()
+        if not tc_loaded:
+            return
+        row = tc_by_fp.get(old_p) or tc_by_norm.get(_nkey_abs(old_p))
+        if row:
+            _untrack(row)
+            _drop_fp(row.id)
+            db.delete(row)
+            db.flush()
+            db_dirty = True
+
+    def _replace_track_db(src_p: str, dst_p: str):
+        nonlocal db_dirty
+        _ensure_tc()
+        if not tc_loaded:
+            return
+        src_row = tc_by_fp.get(src_p) or tc_by_norm.get(_nkey_abs(src_p))
+        dst_row = tc_by_fp.get(dst_p) or tc_by_norm.get(_nkey_abs(dst_p))
+        if src_row and dst_row and src_row.id != dst_row.id:
+            _untrack(src_row)
+            _drop_fp(src_row.id)
+            db.delete(src_row)
+            db.flush()
+            _drop_fp(dst_row.id)
+            dst_row.file_size = 0
+            dst_row.last_modified = None
+            db_dirty = True
+        elif src_row and not dst_row:
+            _untrack(src_row)
+            _drop_fp(src_row.id)
+            src_row.filepath = dst_p
+            src_row.filename = os.path.basename(dst_p)
+            src_row.file_size = 0
+            src_row.last_modified = None
+            _track_put(src_row)
+            db_dirty = True
+        elif dst_row:
+            _drop_fp(dst_row.id)
+            dst_row.file_size = 0
+            dst_row.last_modified = None
+            db_dirty = True
+
+    def _dir_score(parent_dir: str, d_name: str) -> tuple:
+        dp = os.path.join(parent_dir, d_name)
+        tc_name = clean_filename(to_title_case(d_name)) or d_name
+        aud_cnt, aud_bytes, latest_mt = 0, 0, 0.0
+        for r, ds, fs in os.walk(dp):
+            ds[:] = [x for x in ds if not x.startswith(".")]
+            for fn in fs:
+                if os.path.splitext(fn)[1].lower() in AUDIO_EXTS:
+                    aud_cnt += 1
+                    try:
+                        st = os.stat(os.path.join(r, fn))
+                        aud_bytes += st.st_size
+                        if st.st_mtime > latest_mt:
+                            latest_mt = st.st_mtime
+                    except OSError:
+                        pass
+        return (aud_cnt > 0, d_name == tc_name, aud_cnt, aud_bytes, latest_mt, d_name)
+
+    def _merge_two_dirs(src_dir: str, dst_dir: str):
+        if not os.path.isdir(src_dir) or not os.path.isdir(dst_dir):
+            return
+        dst_entries = sorted(os.listdir(dst_dir))
+        dst_files_by_k = {
+            _nkey_fs(f): os.path.join(dst_dir, f)
+            for f in dst_entries if os.path.isfile(os.path.join(dst_dir, f))
+        }
+        dst_dirs_by_k = {
+            _nkey_fs(d): os.path.join(dst_dir, d)
+            for d in dst_entries if os.path.isdir(os.path.join(dst_dir, d))
+        }
+        for fn in sorted(os.listdir(src_dir)):
+            sp = os.path.join(src_dir, fn)
+            fk = _nkey_fs(fn)
+            if os.path.isdir(sp):
+                if fn.startswith("."):
+                    continue
+                if fk in dst_dirs_by_k:
+                    if not os.path.samefile(sp, dst_dirs_by_k[fk]):
+                        _merge_two_dirs(sp, dst_dirs_by_k[fk])
+                else:
+                    dp = os.path.join(dst_dir, fn)
+                    try:
+                        shutil.move(sp, dp)
+                        dst_dirs_by_k[fk] = dp
+                        _relocate_prefix_db(sp, dp)
+                        stats["touched_dirs"].add(dp)
+                    except OSError as e:
+                        print(f"[Scan] Fusion dossier impossible ({sp} -> {dp}): {e}", flush=True)
+                continue
+            if not os.path.isfile(sp):
+                continue
+            ext_l = os.path.splitext(fn)[1].lower()
+            fn_l = fn.lower()
+            dp_ex = dst_files_by_k.get(fk)
+            try:
+                if not dp_ex:
+                    dp = os.path.join(dst_dir, fn)
+                    shutil.move(sp, dp)
+                    dst_files_by_k[fk] = dp
+                    if ext_l in AUDIO_EXTS:
+                        _relocate_track_db(sp, dp)
+                        stats["relocated_map"][sp] = dp
+                        stats["moved_tracks"] += 1
+                    stats["touched_dirs"].add(dst_dir)
+                elif os.path.samefile(sp, dp_ex):
+                    continue
+                elif ext_l in AUDIO_EXTS:
+                    sp_st, dp_st = os.stat(sp), os.stat(dp_ex)
+                    if (sp_st.st_size, sp_st.st_mtime) > (dp_st.st_size, dp_st.st_mtime):
+                        os.remove(dp_ex)
+                        shutil.move(sp, dp_ex)
+                        _replace_track_db(sp, dp_ex)
+                        stats["relocated_map"][sp] = dp_ex
+                        stats["moved_tracks"] += 1
+                        stats["dropped_audio"] += 1
+                        stats["deleted_paths"].add(sp)
+                    else:
+                        os.remove(sp)
+                        _drop_track_db(sp)
+                        stats["dropped_audio"] += 1
+                        stats["deleted_paths"].add(sp)
+                    stats["touched_dirs"].add(dst_dir)
+                elif ext_l in _SIDECAR_RECONCILE_EXTS and fn_l not in ("album.nfo", "artist.nfo"):
+                    winner = _pick_best_sidecar([sp, dp_ex], preferred_path=dp_ex)
+                    if winner == sp:
+                        dp_bytes = _read_bytes_safe(dp_ex) if ext_l == ".lrc" else None
+                        sp_bytes = _read_bytes_safe(sp) if ext_l == ".lrc" else None
+                        os.remove(dp_ex)
+                        shutil.move(sp, dp_ex)
+                        if ext_l == ".lrc" and dp_bytes is not None and sp_bytes != dp_bytes:
+                            os.utime(dp_ex, None)
+                    else:
+                        os.remove(sp)
+                    stats["touched_dirs"].add(dst_dir)
+                elif fn_l in ("album.nfo", "artist.nfo"):
+                    sp_st, dp_st = os.stat(sp), os.stat(dp_ex)
+                    if (sp_st.st_size > 0, sp_st.st_mtime, sp_st.st_size) > (dp_st.st_size > 0, dp_st.st_mtime, dp_st.st_size):
+                        os.remove(dp_ex)
+                        shutil.move(sp, dp_ex)
+                    else:
+                        os.remove(sp)
+                    stats["touched_dirs"].add(dst_dir)
+                else:
+                    sp_st, dp_st = os.stat(sp), os.stat(dp_ex)
+                    if (sp_st.st_size > 0, sp_st.st_size, sp_st.st_mtime) > (dp_st.st_size > 0, dp_st.st_size, dp_st.st_mtime):
+                        os.remove(dp_ex)
+                        shutil.move(sp, dp_ex)
+                    else:
+                        os.remove(sp)
+                    stats["touched_dirs"].add(dst_dir)
+            except OSError as e:
+                print(f"[Scan] Conflit fusion ({sp} -> {dst_dir}): {e}", flush=True)
+        try:
+            if not os.listdir(src_dir):
+                os.rmdir(src_dir)
+                stats["deleted_paths"].add(src_dir)
+        except OSError:
+            pass
+
+    def _dedupe_parent(parent_dir: str):
+        if not os.path.isdir(parent_dir):
+            return
+        try:
+            dirs_here = [
+                d for d in sorted(os.listdir(parent_dir))
+                if not d.startswith(".") and os.path.isdir(os.path.join(parent_dir, d))
+            ]
+        except OSError:
+            return
+        by_k: dict[str, list[str]] = {}
+        for d in dirs_here:
+            by_k.setdefault(_nkey_fs(d), []).append(d)
+        for _k, names in sorted(by_k.items()):
+            if len(names) < 2:
+                _dedupe_parent(os.path.join(parent_dir, names[0]))
+                continue
+            winner_name = max(names, key=lambda n: _dir_score(parent_dir, n))
+            dst_dir = os.path.join(parent_dir, winner_name)
+            for loser_name in names:
+                if loser_name == winner_name:
+                    continue
+                src_dir = os.path.join(parent_dir, loser_name)
+                if not os.path.isdir(src_dir):
+                    continue
+                try:
+                    if os.path.samefile(src_dir, dst_dir):
+                        continue
+                except OSError:
+                    continue
+                _merge_two_dirs(src_dir, dst_dir)
+                stats["merged_dirs"] += 1
+                stats["touched_dirs"].add(dst_dir)
+            _dedupe_parent(dst_dir)
+
+    _dedupe_parent(base_dir)
+    if db is not None and db_dirty:
+        db.commit()
+    return stats
+
+def write_track_nfo(filepath: str, tags: dict | None = None, overwrite: bool = False) -> bool:
+    """Crée ou régénère le fichier <piste>.nfo au format XML Jellyfin (jamais en mode fixe ou readonly)."""
+    if not filepath or not os.path.isfile(filepath) or _is_path_readonly(filepath) or _is_fixed_library_path(filepath):
+        return False
+    nfo_path = f"{os.path.splitext(filepath)[0]}.nfo"
+    if not overwrite and os.path.isfile(nfo_path):
+        try:
+            if os.path.getsize(nfo_path) > 0:
+                return False
+        except OSError:
+            pass
+    meta = tags if isinstance(tags, dict) else None
+    if meta is None:
+        try:
+            meta = _read_audio_text_tags(filepath)
+        except Exception:
+            meta = {}
+    import html as _html
+    stem_fallback = os.path.splitext(os.path.basename(filepath))[0]
+    title_v = str(meta.get("title") or "").strip() or stem_fallback
+    artist_v = str(meta.get("artist") or meta.get("album_artist") or "").strip()
+    album_v = str(meta.get("album") or "").strip()
+    raw_trk = meta.get("track_number")
+    if raw_trk is None or str(raw_trk).strip() == "":
+        raw_trk = meta.get("track") or ""
+    t_dig = "".join(filter(str.isdigit, str(raw_trk).split("/")[0]))
+    t_pos = f"{int(t_dig):02d}" if t_dig else "00"
+    xml = (
+        '<?xml version="1.0" encoding="utf-8" standalone="yes"?>\n'
+        "<track>\n"
+        f"  <title>{_html.escape(title_v, quote=False)}</title>\n"
+        f"  <artist>{_html.escape(artist_v, quote=False)}</artist>\n"
+        f"  <album>{_html.escape(album_v, quote=False)}</album>\n"
+        f"  <trackposition>{t_pos}</trackposition>\n"
+        "</track>\n"
+    )
+    try:
+        with open(nfo_path, "w", encoding="utf-8", newline="\n") as nf:
+            nf.write(xml)
+        return True
+    except OSError:
+        return False
+
+def reconcile_dir_sidecars(directory: str) -> dict:
+    """Dédoublonne, réaffecte et purge les sidecars orphelins / .lrc vides (jamais en mode fixe ou readonly)."""
+    stats = {
+        "reattached": 0,
+        "dups_removed": 0,
+        "lrc_rescued": 0,
+        "empty_lrc_removed": 0,
+        "orphans_removed": 0,
+        "orphan_groups_deduped": 0,
+        "touched": False,
+    }
+    if not directory or not os.path.isdir(directory) or _is_path_readonly(directory) or _is_fixed_library_path(directory):
+        return stats
+    try:
+        entries = sorted(os.listdir(directory))
+    except OSError:
+        return stats
+
+    audio_by_nkey: dict[str, str] = {}
+    audio_paths_by_stem: dict[str, str] = {}
+    sidecar_groups: dict[tuple[str, str], list[str]] = {}
+    for fn in entries:
+        if fn.startswith("."):
+            continue
+        fp = os.path.join(directory, fn)
+        if not os.path.isfile(fp):
+            continue
+        stem, ext = os.path.splitext(fn)
+        el = ext.lower()
+        if el in AUDIO_EXTS:
+            ak = _nkey_fs(stem)
+            if ak not in audio_by_nkey:
+                audio_by_nkey[ak] = stem
+                audio_paths_by_stem[stem] = fp
+        elif el in _SIDECAR_RECONCILE_EXTS and fn.lower() not in ("album.nfo", "artist.nfo"):
+            sidecar_groups.setdefault((_nkey_fs(stem), el), []).append(fp)
+
+    def _remove_orphan_files(g_paths: list[str], ext_l: str):
+        for cp in g_paths:
+            if not os.path.isfile(cp):
+                continue
+            try:
+                is_empty_lrc = ext_l == ".lrc" and (os.path.getsize(cp) == 0 or not _lrc_quick_info(cp)[0])
+                os.remove(cp)
+                if is_empty_lrc:
+                    stats["empty_lrc_removed"] += 1
+                else:
+                    stats["orphans_removed"] += 1
+                stats["touched"] = True
+            except OSError:
+                pass
+
+    if not sidecar_groups:
+        return stats
+
+    if not audio_by_nkey:
+        for (_sk, ext_l), g_paths in sorted(sidecar_groups.items()):
+            _remove_orphan_files(g_paths, ext_l)
+        return stats
+
+    def _merge_to_target(candidates: list[str], target_path: str, ext_l: str, is_single_rename: bool = False):
+        uniq_cands = []
+        seen_abs = set()
+        for cp in candidates:
+            ap = os.path.abspath(cp)
+            if ap not in seen_abs and os.path.isfile(cp):
+                seen_abs.add(ap)
+                uniq_cands.append(cp)
+        if not uniq_cands:
+            return
+        if len(uniq_cands) == 1 and os.path.abspath(uniq_cands[0]) == os.path.abspath(target_path):
+            return
+        target_existed = os.path.isfile(target_path)
+        target_bytes = _read_bytes_safe(target_path) if (ext_l == ".lrc" and target_existed) else None
+        target_has_txt, target_synced = _lrc_quick_info(target_path) if (ext_l == ".lrc" and target_existed) else (False, False)
+        winner = _pick_best_sidecar(uniq_cands, preferred_path=target_path if target_existed else None)
+        winner_abs = os.path.abspath(winner)
+        target_abs = os.path.abspath(target_path)
+        winner_bytes = _read_bytes_safe(winner) if (ext_l == ".lrc" and target_existed and winner_abs != target_abs) else None
+        winner_has_txt, winner_synced = _lrc_quick_info(winner) if (ext_l == ".lrc" and winner_abs != target_abs) else (target_has_txt, target_synced)
+
+        for cp in uniq_cands:
+            if os.path.abspath(cp) != winner_abs:
+                try:
+                    if os.path.exists(winner) and os.path.samefile(cp, winner):
+                        continue
+                    os.remove(cp)
+                    stats["dups_removed"] += 1
+                    stats["touched"] = True
+                except OSError:
+                    pass
+        if winner_abs != target_abs:
+            try:
+                _safe_replace_path(winner, target_path)
+                stats["touched"] = True
+                if is_single_rename and not target_existed:
+                    stats["reattached"] += 1
+                if ext_l == ".lrc" and target_existed and winner_has_txt and (
+                    not target_has_txt or (winner_synced and not target_synced) or (winner_bytes != target_bytes)
+                ):
+                    os.utime(target_path, None)
+                    stats["lrc_rescued"] += 1
+            except OSError:
+                pass
+
+    # Niveaux 1 & 2 : correspondance exacte ou casse / Unicode NFC-NFD
+    unmatched: list[tuple[str, str, list[str]]] = []
+    for (s_nk, ext_l), paths in sorted(sidecar_groups.items()):
+        if s_nk in audio_by_nkey:
+            a_stem = audio_by_nkey[s_nk]
+            target_p = os.path.join(directory, f"{a_stem}{ext_l}")
+            _merge_to_target(paths, target_p, ext_l, is_single_rename=(len(paths) == 1))
+        else:
+            unmatched.append((s_nk, ext_l, paths))
+
+    if unmatched:
+        # Index audio pour niveaux 3 (préfixe piste), 4 (ponctuation/typographie), 5 (tags titre / NFO)
+        audio_by_stripped: dict[str, list[str]] = {}
+        audio_by_loose: dict[str, list[str]] = {}
+        audio_by_tag_title: dict[str, list[str]] = {}
+        orphan_nfo_titles: dict[str, str] = {}
+
+        for a_stem, a_path in audio_paths_by_stem.items():
+            sk = _nkey_fs(_strip_track_prefix_text(a_stem))
+            if len(sk) >= 2:
+                audio_by_stripped.setdefault(sk, []).append(a_stem)
+            lk = _loose_sidecar_key(a_stem)
+            if len(lk) >= 3:
+                audio_by_loose.setdefault(lk, []).append(a_stem)
+            try:
+                t_meta = _read_audio_text_tags(a_path)
+                raw_t = (t_meta.get("title") or "").strip()
+                raw_sub = re.sub(r"^[\(\[]\s*|\s*[\)\]]$", "", str(t_meta.get("subtitle") or "").strip()).strip()
+                if raw_t:
+                    tk_key = _loose_sidecar_key(f"{raw_t} ({raw_sub})" if raw_sub else raw_t)
+                    if len(tk_key) >= 3 and tk_key not in _GENERIC_SIDECAR_TITLES:
+                        audio_by_tag_title.setdefault(tk_key, []).append(a_stem)
+            except Exception:
+                pass
+
+        for s_nk, ext_l, paths in unmatched:
+            if ext_l == ".nfo":
+                best_nfo = _pick_best_sidecar(paths)
+                nfo_t = _nfo_extract_title(best_nfo)
+                if nfo_t:
+                    orphan_nfo_titles[s_nk] = nfo_t
+
+        for s_nk, ext_l, paths in unmatched:
+            rep_path = _pick_best_sidecar(paths)
+            rep_stem = os.path.splitext(os.path.basename(rep_path))[0]
+            matched_stem = None
+            match_lvl = 0
+
+            sk = _nkey_fs(_strip_track_prefix_text(rep_stem))
+            if len(sk) >= 2 and len(audio_by_stripped.get(sk, [])) == 1:
+                matched_stem = audio_by_stripped[sk][0]
+                match_lvl = 3
+
+            if not matched_stem:
+                for strip_dup in (False, True):
+                    lk = _loose_sidecar_key(rep_stem, strip_dup_num=strip_dup)
+                    if len(lk) >= 3 and len(audio_by_loose.get(lk, [])) == 1:
+                        matched_stem = audio_by_loose[lk][0]
+                        match_lvl = 4
+                        break
+
+            if not matched_stem:
+                hint_title = orphan_nfo_titles.get(s_nk) or ""
+                for cand_txt in (rep_stem, hint_title):
+                    if not cand_txt:
+                        continue
+                    tk = _loose_sidecar_key(cand_txt)
+                    if len(tk) >= 3 and tk not in _GENERIC_SIDECAR_TITLES and len(audio_by_tag_title.get(tk, [])) == 1:
+                        matched_stem = audio_by_tag_title[tk][0]
+                        match_lvl = 5
+                        break
+
+            if not matched_stem:
+                _remove_orphan_files(paths, ext_l)
+                continue
+
+            target_p = os.path.join(directory, f"{matched_stem}{ext_l}")
+            if not os.path.isfile(target_p):
+                if ext_l == ".lrc" and (os.path.getsize(rep_path) == 0 or not _lrc_quick_info(rep_path)[0]):
+                    _remove_orphan_files(paths, ext_l)
+                else:
+                    _merge_to_target(paths, target_p, ext_l, is_single_rename=True)
+            elif match_lvl in (3, 4):
+                _merge_to_target([target_p] + paths, target_p, ext_l, is_single_rename=False)
+            else:
+                if ext_l == ".lrc":
+                    tgt_has_txt, _ = _lrc_quick_info(target_p)
+                    o_has_txt, _ = _lrc_quick_info(rep_path)
+                    if (not tgt_has_txt) and o_has_txt:
+                        _merge_to_target([target_p] + paths, target_p, ext_l, is_single_rename=False)
+                        continue
+                _remove_orphan_files(paths, ext_l)
+
+    # Passe finale sur les .lrc canoniques : restaure depuis les tags embarqués si vide, sinon supprime
+    for a_stem, a_path in audio_paths_by_stem.items():
+        lrc_p = os.path.join(directory, f"{a_stem}.lrc")
+        if not os.path.isfile(lrc_p):
+            continue
+        try:
+            sz = os.path.getsize(lrc_p)
+        except OSError:
+            continue
+        if sz > 256:
+            continue
+        if sz == 0 or not _lrc_quick_info(lrc_p)[0]:
+            try:
+                emb_txt = sanitize_lyrics_text(extract_embedded_lyrics(a_path) or "")
+            except Exception:
+                emb_txt = ""
+            if emb_txt:
+                if write_lrc_file(a_path, emb_txt):
+                    stats["lrc_rescued"] += 1
+                    stats["touched"] = True
+            else:
+                try:
+                    os.remove(lrc_p)
+                    stats["empty_lrc_removed"] += 1
+                    stats["touched"] = True
+                except OSError:
+                    pass
+
+    return stats
+
+def reconcile_library_sidecars(base_dir: str) -> dict:
+    """Parcourt une bibliothèque (non fixe / non RO) et réconcilie/purge ses sidecars."""
+    total = {
+        "reattached": 0,
+        "dups_removed": 0,
+        "lrc_rescued": 0,
+        "empty_lrc_removed": 0,
+        "orphans_removed": 0,
+        "orphan_groups_deduped": 0,
+        "touched_dirs": set(),
+    }
+    if not base_dir or not os.path.isdir(base_dir) or _is_path_readonly(base_dir) or _is_fixed_library_path(base_dir):
+        return total
+    for root, dirs, _files in os.walk(base_dir):
+        dirs[:] = [d for d in sorted(dirs) if not d.startswith(".")]
+        res = reconcile_dir_sidecars(root)
+        if res["touched"]:
+            total["touched_dirs"].add(root)
+        total["reattached"] += res["reattached"]
+        total["dups_removed"] += res["dups_removed"]
+        total["lrc_rescued"] += res["lrc_rescued"]
+        total["empty_lrc_removed"] += res.get("empty_lrc_removed", 0)
+        total["orphans_removed"] += res.get("orphans_removed", 0)
+        total["orphan_groups_deduped"] += res.get("orphan_groups_deduped", 0)
+    return total
 
 def organize_track_file(filepath: str, base_music_dir: str, force_title_case: bool = False, keep_largest_on_conflict: bool = False, preloaded_tags: dict | None = None, write_nfo: bool = True) -> str:
-    if _is_path_readonly(filepath) or _is_path_readonly(base_music_dir):
+    if _is_path_readonly(filepath) or _is_path_readonly(base_music_dir) or _is_fixed_library_path(filepath) or _is_fixed_library_path(base_music_dir):
         return filepath
     if not os.path.exists(filepath):
         return filepath
@@ -2469,7 +3202,7 @@ def organize_track_file(filepath: str, base_music_dir: str, force_title_case: bo
     return target_path
 def merge_jellyfin_nfo(target_dir: str, tags: dict, authoritative: bool = False):
     """Lit l'existant album.nfo s'il existe et met à jour les métadonnées depuis les tags audio."""
-    if not os.path.isdir(target_dir):
+    if not target_dir or not os.path.isdir(target_dir) or _is_path_readonly(target_dir) or _is_fixed_library_path(target_dir):
         return
     nfo_path = os.path.join(target_dir, "album.nfo")
 
@@ -3186,7 +3919,7 @@ def search_album_editorial_info(artist: str = "", album: str = "") -> list[dict]
 def merge_jellyfin_artist_nfo(artist_dir: str | None, artist_name: str, mb_artist_id: str = ""):
     """Crée ou met à jour artist.nfo (title + sortname + musicbrainzartistid si unanime)."""
     clean_name = normalize_artist_name(artist_name or "")
-    if not artist_dir or not os.path.isdir(artist_dir) or not clean_name:
+    if not artist_dir or not os.path.isdir(artist_dir) or not clean_name or _is_path_readonly(artist_dir) or _is_fixed_library_path(artist_dir):
         return
     if clean_name.lower() in COMPILATION_ARTISTS:
         return
@@ -3282,14 +4015,30 @@ def _is_compilation_release(
         return True
     return False
 
-def search_providers(artist: str = "", album: str = "", title: str = "") -> list[dict]:
-    """Interroge iTunes & MusicBrainz et calcule un % de correspondance (avec malus sur les compilations)."""
+def search_providers(artist: str = "", album: str = "", title: str = "", local_duration: float = 0.0) -> list[dict]:
+    """Interroge iTunes, MusicBrainz & Deezer (avec durée, n° de piste et malus compilations/écart durée)."""
     query_parts = [p.strip() for p in (artist, title, album) if p and p.strip()]
     if not query_parts:
         return []
     query_str = " ".join(query_parts)
     ref_str = f"{artist} {title} {album}".lower().strip()
     results = []
+    ref_dur = float(local_duration or 0.0)
+
+    def _dur_meta(cand_dur_val: float) -> tuple[float, float | None, float]:
+        cd = round(float(cand_dur_val or 0.0), 1)
+        if cd <= 0:
+            return 0.0, None, 0.0
+        if ref_dur <= 0:
+            return cd, None, 0.0
+        diff = round(cd - ref_dur, 1)
+        abs_d = abs(diff)
+        penalty = 0.0
+        if abs_d > 15.0:
+            penalty = min(20.0, 6.0 + (abs_d - 15.0) * 0.4)
+        elif abs_d > 5.0:
+            penalty = min(6.0, (abs_d - 5.0) * 0.6)
+        return cd, diff, penalty
 
     # 1. iTunes Search API (rapide + pochettes haute résolution)
     try:
@@ -3314,15 +4063,22 @@ def search_providers(artist: str = "", album: str = "", title: str = "") -> list
                 if is_comp:
                     score = round(score / COMPILATION_SCORE_DIVISOR, 1)
                 art_url = item.get("artworkUrl100", "").replace("100x100bb", "600x600bb")
+                raw_tn = item.get("trackNumber")
+                it_track_num = str(raw_tn).strip() if (raw_tn not in (None, "", 0, "0")) else ""
+                dur_ms = item.get("trackTimeMillis") or 0
+                it_dur, it_dur_diff, it_dur_pen = _dur_meta(float(dur_ms) / 1000.0 if dur_ms else 0.0)
                 results.append({
                     "provider": "iTunes",
-                    "score": score,
+                    "score": round(max(1.0, score - it_dur_pen), 1),
                     "is_compilation": is_comp,
                     "title": cand_title,
                     "artist": cand_artist,
                     "album_artist": cand_album_artist,
                     "album": cand_album,
-                    "track_number": str(item.get("trackNumber", "")),
+                    "track_number": it_track_num,
+                    "duration": it_dur,
+                    "duration_diff": it_dur_diff,
+                    "local_duration": round(ref_dur, 1) if ref_dur > 0 else 0.0,
                     "year": (item.get("releaseDate") or "")[:4],
                     "genre": item.get("primaryGenreName", ""),
                     "cover_url": art_url,
@@ -3404,23 +4160,38 @@ def search_providers(artist: str = "", album: str = "", title: str = "") -> list
                     rel_year = normalize_year((rel.get("date") or "")[:4])
                     first_rel_year = normalize_year((rec.get("first-release-date") or "")[:4])
                     mb_track_num = ""
+                    mb_len_ms = 0
                     for med in (rel.get("media") or []):
                         tr_list = med.get("track") or med.get("tracks") or []
                         if tr_list and isinstance(tr_list[0], dict):
-                            raw_n = str(tr_list[0].get("number") or "").strip()
-                            digits_n = "".join(filter(str.isdigit, raw_n))
-                            if digits_n and int(digits_n) > 0:
-                                mb_track_num = str(int(digits_n))
-                                break
+                            if not mb_len_ms and tr_list[0].get("length"):
+                                mb_len_ms = tr_list[0]["length"]
+                            if not mb_track_num:
+                                raw_n = str(tr_list[0].get("number") or "").strip()
+                                digits_n = "".join(filter(str.isdigit, raw_n))
+                                if digits_n and int(digits_n) > 0:
+                                    mb_track_num = str(int(digits_n))
+                        if not mb_track_num:
+                            t_off = med.get("track-offset")
+                            if isinstance(t_off, int) and t_off >= 0:
+                                mb_track_num = str(t_off + 1)
+                        if mb_track_num and mb_len_ms:
+                            break
+                    if not mb_len_ms:
+                        mb_len_ms = rec.get("length") or 0
+                    mb_dur, mb_dur_diff, mb_dur_pen = _dur_meta(float(mb_len_ms) / 1000.0 if mb_len_ms else 0.0)
                     results.append({
                         "provider": "MusicBrainz",
-                        "score": score,
+                        "score": round(max(1.0, score - mb_dur_pen), 1),
                         "is_compilation": is_comp,
                         "title": cand_title,
                         "artist": cand_artist,
                         "album_artist": cand_artist,
                         "album": cand_album,
                         "track_number": mb_track_num,
+                        "duration": mb_dur,
+                        "duration_diff": mb_dur_diff,
+                        "local_duration": round(ref_dur, 1) if ref_dur > 0 else 0.0,
                         "year": rel_year or first_rel_year,
                         "genre": "",
                         "cover_url": cover_url,
@@ -3434,7 +4205,7 @@ def search_providers(artist: str = "", album: str = "", title: str = "") -> list
         print(f"Erreur provider MusicBrainz: {e}")
 
     # 3. Deezer Search API (pistes + pochettes 1000x1000 + genre via album)
-    deezer_genre_cache: dict[str, str] = {}
+    deezer_album_cache: dict[str, dict] = {}
     try:
         resp = requests.get(
             "https://api.deezer.com/search/track",
@@ -3459,38 +4230,65 @@ def search_providers(artist: str = "", album: str = "", title: str = "") -> list
                 track_pos = item.get("track_position")
 
                 dz_genre = ""
+                dz_year = normalize_year((item.get("release_date") or "")[:4])
+                dz_track_num = str(track_pos).strip() if (track_pos not in (None, "", 0, "0")) else ""
+                dz_item_id = str(item.get("id") or "").strip()
                 alb_id = str(alb_obj.get("id") or "").strip()
                 if alb_id and score >= 45:
-                    if alb_id not in deezer_genre_cache and len(deezer_genre_cache) < 6:
+                    if alb_id not in deezer_album_cache and len(deezer_album_cache) < 6:
+                        alb_meta = {"genre": "", "year": "", "pos_by_id": {}, "pos_by_title": {}}
                         try:
                             alb_r = requests.get(f"https://api.deezer.com/album/{alb_id}", timeout=4)
                             if alb_r.status_code == 200:
-                                g_list = ((alb_r.json() or {}).get("genres") or {}).get("data") or []
+                                alb_j = alb_r.json() or {}
+                                g_list = ((alb_j.get("genres") or {}).get("data")) or []
                                 if g_list:
-                                    dz_genre = normalize_genre([(g or {}).get("name") or "" for g in g_list])
+                                    alb_meta["genre"] = normalize_genre([(g or {}).get("name") or "" for g in g_list])
+                                alb_meta["year"] = normalize_year((alb_j.get("release_date") or "")[:4])
+                                for idx_t, tr in enumerate(((alb_j.get("tracks") or {}).get("data")) or [], 1):
+                                    tn_val = tr.get("track_position") or idx_t
+                                    tn_s = str(tn_val).strip()
+                                    tr_id_s = str(tr.get("id") or "").strip()
+                                    tr_t_low = (tr.get("title") or "").strip().lower()
+                                    if tr_id_s and tn_s:
+                                        alb_meta["pos_by_id"][tr_id_s] = tn_s
+                                    if tr_t_low and tn_s and tr_t_low not in alb_meta["pos_by_title"]:
+                                        alb_meta["pos_by_title"][tr_t_low] = tn_s
                         except Exception:
-                            dz_genre = ""
-                        deezer_genre_cache[alb_id] = dz_genre
-                    else:
-                        dz_genre = deezer_genre_cache.get(alb_id, "")
+                            pass
+                        deezer_album_cache[alb_id] = alb_meta
+                    alb_meta = deezer_album_cache.get(alb_id) or {}
+                    dz_genre = alb_meta.get("genre") or ""
+                    if not dz_year:
+                        dz_year = alb_meta.get("year") or ""
+                    if not dz_track_num:
+                        dz_track_num = (
+                            (alb_meta.get("pos_by_id") or {}).get(dz_item_id)
+                            or (alb_meta.get("pos_by_title") or {}).get(cand_title.lower())
+                            or ""
+                        )
 
+                dz_dur, dz_dur_diff, dz_dur_pen = _dur_meta(float(item.get("duration") or 0.0))
                 results.append({
                     "provider": "Deezer",
-                    "score": score,
+                    "score": round(max(1.0, score - dz_dur_pen), 1),
                     "is_compilation": is_comp,
                     "title": cand_title,
                     "artist": cand_artist,
                     "album_artist": cand_artist,
                     "album": cand_album,
-                    "track_number": str(track_pos) if track_pos else "",
-                    "year": normalize_year((item.get("release_date") or "")[:4]),
+                    "track_number": dz_track_num,
+                    "duration": dz_dur,
+                    "duration_diff": dz_dur_diff,
+                    "local_duration": round(ref_dur, 1) if ref_dur > 0 else 0.0,
+                    "year": dz_year,
                     "genre": dz_genre,
                     "cover_url": art_url,
                 })
     except Exception as e:
         print(f"Erreur provider Deezer: {e}")
 
-    results.sort(key=lambda x: x["score"], reverse=True)
+    results.sort(key=lambda x: (x["score"], -(abs(x["duration_diff"]) if x.get("duration_diff") is not None else 9999.0)), reverse=True)
     return results
 
 def search_album_providers(artist: str = "", album: str = "", album_artist: str = "") -> list[dict]:
@@ -3989,7 +4787,7 @@ def get_artist_photo_info(artist_dir: str | None) -> dict:
     return {"has_photo": False, "filepath": "", "filename": "", "dimensions": "", "hash": ""}
 
 def save_artist_photo(artist_dir: str, image_bytes: bytes, mime: str = "image/jpeg") -> str:
-    if _is_path_readonly(artist_dir):
+    if _is_path_readonly(artist_dir) or _is_fixed_library_path(artist_dir):
         return ""
     """Enregistre folder.jpg (converti en JPEG standard) dans le dossier artiste et supprime les doublons."""
     image_bytes, mime = normalize_cover_to_jpeg(image_bytes, mime)
@@ -4008,7 +4806,7 @@ def save_artist_photo(artist_dir: str, image_bytes: bytes, mime: str = "image/jp
     return target_path
 
 def delete_artist_photo(artist_dir: str | None) -> bool:
-    if _is_path_readonly(artist_dir):
+    if _is_path_readonly(artist_dir) or _is_fixed_library_path(artist_dir):
         return False
     """Supprime les fichiers image d'artiste dans le dossier artiste."""
     if not artist_dir or not os.path.isdir(artist_dir):
@@ -4764,19 +5562,127 @@ def copy_import_file(src_file: str, dest_base_dir: str) -> str:
     return target_path
 
 def compute_fingerprint(filepath: str, raw: bool = False, length_sec: int = 60) -> tuple[float, str | list[int]]:
-    """Calcule l'empreinte acoustique Chromaprint via fpcalc (fenêtre courte pour accélérer le scan)."""
+    """Calcule l'empreinte acoustique Chromaprint via fpcalc avec repli PCM ffmpeg si le flux a des frames abîmées."""
     safe_len = max(20, min(180, int(length_sec)))
+
+    def _parse_fp_json(stdout_txt: str) -> tuple[float, str | list[int]] | None:
+        if not stdout_txt:
+            return None
+        try:
+            data = json.loads(stdout_txt)
+        except (ValueError, TypeError):
+            return None
+        if not isinstance(data, dict):
+            return None
+        fp_val = data.get("fingerprint", [] if raw else "")
+        valid = (isinstance(fp_val, list) and len(fp_val) > 0) if raw else (isinstance(fp_val, str) and bool(fp_val.strip()))
+        if not valid:
+            return None
+        try:
+            dur_val = float(data.get("duration", 0.0) or 0.0)
+        except (ValueError, TypeError):
+            dur_val = 0.0
+        return dur_val, fp_val
+
+    def _probe_duration() -> float:
+        try:
+            pr = subprocess.run(
+                [
+                    "ffprobe", "-v", "error",
+                    "-show_entries", "format=duration",
+                    "-of", "default=noprint_wrappers=1:nokey=1",
+                    filepath,
+                ],
+                capture_output=True, text=True, timeout=10,
+            )
+            if pr.returncode == 0 and pr.stdout.strip():
+                return float(pr.stdout.strip())
+        except Exception:
+            pass
+        return 0.0
+
     cmd = ["fpcalc", "-json", "-length", str(safe_len)]
     if raw:
         cmd.append("-raw")
     cmd.append(filepath)
 
     proc = subprocess.run(cmd, capture_output=True, text=True, timeout=15)
-    if proc.returncode != 0:
-        raise RuntimeError(f"Échec fpcalc : {proc.stderr.strip() or 'fichier illisible'}")
+    direct_res = _parse_fp_json(proc.stdout)
+    if proc.returncode == 0 and direct_res is not None:
+        return direct_res
 
-    data = json.loads(proc.stdout)
-    return float(data.get("duration", 0.0)), data.get("fingerprint", [] if raw else "")
+    direct_err = (proc.stderr or "").strip()
+    probe_dur = _probe_duration()
+    if 0.0 < probe_dur < 3.0 and direct_res is None:
+        raise RuntimeError(f"Échec fpcalc : durée trop courte ({probe_dur:.2f}s) pour Chromaprint")
+
+    ff_cmd = [
+        "ffmpeg", "-v", "error",
+        "-err_detect", "ignore_err",
+        "-fflags", "+discardcorrupt",
+        "-i", filepath,
+        "-vn", "-sn", "-dn",
+        "-t", str(safe_len),
+        "-ar", "44100", "-ac", "2",
+        "-f", "s16le", "pipe:1",
+    ]
+    fp_cmd = [
+        "fpcalc",
+        "-format", "s16le", "-rate", "44100", "-channels", "2",
+        "-length", str(safe_len),
+        "-json",
+    ]
+    if raw:
+        fp_cmd.append("-raw")
+    fp_cmd.append("-")
+
+    fb_res = None
+    fb_err = ""
+    ff_proc = subprocess.Popen(ff_cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    fp_proc = None
+    try:
+        fp_proc = subprocess.Popen(
+            fp_cmd,
+            stdin=ff_proc.stdout,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        if ff_proc.stdout is not None:
+            ff_proc.stdout.close()
+        fb_out, fb_err = fp_proc.communicate(timeout=25)
+        try:
+            ff_proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            ff_proc.kill()
+            ff_proc.wait(timeout=5)
+        fb_res = _parse_fp_json(fb_out)
+    except Exception as fb_exc:
+        if fp_proc is not None and fp_proc.poll() is None:
+            fp_proc.kill()
+            fp_proc.wait(timeout=5)
+        if ff_proc.poll() is None:
+            ff_proc.kill()
+            ff_proc.wait(timeout=5)
+        fb_err = str(fb_exc)
+    finally:
+        if fp_proc is None and ff_proc.stdout is not None:
+            ff_proc.stdout.close()
+        if ff_proc.poll() is None:
+            ff_proc.kill()
+            ff_proc.wait(timeout=5)
+
+    if fb_res is not None:
+        final_dur = probe_dur if probe_dur > 0 else fb_res[0]
+        print(f"[fpcalc] Repli PCM ffmpeg OK ({os.path.basename(filepath)})", flush=True)
+        return final_dur, fb_res[1]
+
+    if direct_res is not None:
+        final_dur = probe_dur if probe_dur > 0 else direct_res[0]
+        print(f"[fpcalc] Empreinte partielle conservée ({os.path.basename(filepath)})", flush=True)
+        return final_dur, direct_res[1]
+
+    raise RuntimeError(f"Échec fpcalc : {direct_err or (fb_err or '').strip() or 'fichier illisible'}")
 
 def lookup_acoustid(filepath: str, api_key: str) -> list[dict]:
     """Identifie une piste par son empreinte audio via AcoustID + MusicBrainz."""
@@ -4812,7 +5718,15 @@ def lookup_acoustid(filepath: str, api_key: str) -> list[dict]:
         score = round(float(match.get("score", 0.0)) * 100, 1)
         for rec in match.get("recordings", []):
             rec_id = normalize_mbid(rec.get("id", ""))
-            rec_dur = float(rec.get("duration") or 0.0)
+            rec_dur = round(float(rec.get("duration") or 0.0), 1)
+            dur_diff = round(rec_dur - duration, 1) if (rec_dur > 0 and duration > 0) else None
+            dur_penalty = 0.0
+            if dur_diff is not None:
+                abs_d = abs(dur_diff)
+                if abs_d > 15.0:
+                    dur_penalty = min(25.0, 6.0 + (abs_d - 15.0) * 0.5)
+                elif abs_d > 5.0:
+                    dur_penalty = min(6.0, (abs_d - 5.0) * 0.6)
             title = rec.get("title", "")
             artists_list = rec.get("artists", [])
             art_id = normalize_mbid(artists_list[0].get("id", "")) if artists_list else ""
@@ -4827,9 +5741,11 @@ def lookup_acoustid(filepath: str, api_key: str) -> list[dict]:
                     seen.add(key)
                     results.append({
                         "provider": "AcoustID",
-                        "score": score,
+                        "score": round(max(1.0, score - dur_penalty), 1),
                         "fingerprint_score": score,
                         "duration": rec_dur,
+                        "duration_diff": dur_diff,
+                        "local_duration": round(duration, 1),
                         "title": title,
                         "artist": artist,
                         "album_artist": artist,
@@ -4863,7 +5779,8 @@ def lookup_acoustid(filepath: str, api_key: str) -> list[dict]:
                     album_artist=artist,
                     secondary_types=sec_types,
                 )
-                rg_score = round(score / COMPILATION_SCORE_DIVISOR, 1) if is_comp else score
+                base_rg_score = round(score / COMPILATION_SCORE_DIVISOR, 1) if is_comp else score
+                rg_score = round(max(1.0, base_rg_score - dur_penalty), 1)
 
                 cover_url = ""
                 if rel_id:
@@ -4876,6 +5793,8 @@ def lookup_acoustid(filepath: str, api_key: str) -> list[dict]:
                     "score": rg_score,
                     "fingerprint_score": score,
                     "duration": rec_dur,
+                    "duration_diff": dur_diff,
+                    "local_duration": round(duration, 1),
                     "is_compilation": is_comp,
                     "title": title,
                     "artist": artist,
@@ -4892,7 +5811,7 @@ def lookup_acoustid(filepath: str, api_key: str) -> list[dict]:
                     "mb_album_artist_id": art_id,
                 })
 
-    results.sort(key=lambda x: x["score"], reverse=True)
+    results.sort(key=lambda x: (x["score"], -(abs(x["duration_diff"]) if x.get("duration_diff") is not None else 9999.0)), reverse=True)
     return results[:25]
 
 def compute_fingerprint_tokens(raw_fp: list[int]) -> list[int]:

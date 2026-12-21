@@ -11,9 +11,15 @@ def search_metadata_providers(
     artist: str = "",
     album: str = "",
     title: str = "",
+    local_duration: float = 0.0,
     user: str = Depends(app_state.verify_token),
 ):
-    return audio_core.search_providers(artist=artist, album=album, title=title)
+    return audio_core.search_providers(
+        artist=artist,
+        album=album,
+        title=title,
+        local_duration=local_duration,
+    )
 
 
 @router.get("/album-search")

@@ -894,13 +894,12 @@ def update_music_dir_setting(
     from .artists import warm_artist_photos_cache
     warm_artist_photos_cache(db)
     app_state.bump_library_version()
-    background_tasks.add_task(run_scan_job, False, True)
 
     return {
         "status": "ok",
         "music_dir": active_p,
         "exists": True,
-        "scan_started": True,
+        "scan_started": False,
     }
 
 
@@ -1068,8 +1067,6 @@ def create_music_library(payload: MusicLibraryCreate, background_tasks: Backgrou
     _sync_libs(db)
     app_state.invalidate_artist_photos_cache()
     app_state.bump_library_version()
-    if not app_state.TASK_STATUS["scan"]["running"]:
-        background_tasks.add_task(run_scan_job, False, True)
     return list_music_libraries(user=user, db=db)
 
 @router.patch("/libraries/{library_id}")
@@ -1403,6 +1400,7 @@ def run_scan_job(force_rebuild: bool = False, organize: bool = True, imported_ma
     }
     app_state.TASK_STATUS["scan"] = st_scan
     db = database.SessionLocal()
+    db.expire_on_commit = False
     import unicodedata
 
     def _norm_path_key(p: str) -> str:
@@ -1429,6 +1427,74 @@ def run_scan_job(force_rebuild: bool = False, organize: bool = True, imported_ma
             bump_atlas_epoch(db)
 
         is_targeted_import_scan = bool(imported_map) and not force_rebuild and library_id is None
+        if not is_targeted_import_scan:
+            st_scan["current_file"] = "Nettoyage des doublons de casse et des sidecars..."
+            clean_stats_total = {
+                "merged_dirs": 0,
+                "moved_tracks": 0,
+                "dropped_audio": 0,
+                "sidecar_reattached": 0,
+                "sidecar_dups_removed": 0,
+                "lrc_rescued": 0,
+                "empty_lrc_removed": 0,
+                "orphans_removed": 0,
+                "orphan_groups_deduped": 0,
+            }
+            for li in target_libs:
+                li_path = li.get("path") or ""
+                if not li_path or not os.path.isdir(li_path):
+                    continue
+                if bool(li.get("is_fixed")) or bool(li.get("readonly")) or app_state.is_path_readonly(li_path):
+                    continue
+                dir_stats = audio_core.merge_case_duplicate_dirs(
+                    li_path,
+                    db=db if not force_rebuild else None,
+                    models_module=models,
+                )
+                if dir_stats["merged_dirs"] or dir_stats["moved_tracks"] or dir_stats["dropped_audio"]:
+                    clean_stats_total["merged_dirs"] += dir_stats["merged_dirs"]
+                    clean_stats_total["moved_tracks"] += dir_stats["moved_tracks"]
+                    clean_stats_total["dropped_audio"] += dir_stats["dropped_audio"]
+                    for old_p, new_p in dir_stats["relocated_map"].items():
+                        old_k = _norm_path_key(old_p)
+                        new_k = _norm_path_key(new_p)
+                        if old_p in known_paths_before_scan or old_k in known_paths_lower_before_scan:
+                            known_paths_before_scan.add(new_p)
+                            known_paths_lower_before_scan.add(new_k)
+                            relocated_paths_in_scan.add(new_p)
+                            relocated_paths_in_scan.add(new_k)
+                        jellyfin_deleted_paths.add(old_p)
+                        jellyfin_touched_dirs.add(os.path.dirname(new_p))
+                    for del_p in dir_stats["deleted_paths"]:
+                        jellyfin_deleted_paths.add(del_p)
+                    for td in dir_stats["touched_dirs"]:
+                        jellyfin_touched_dirs.add(td)
+                    scan_mutated_db = True
+
+                sc_stats = audio_core.reconcile_library_sidecars(li_path)
+                if sc_stats["reattached"] or sc_stats["dups_removed"] or sc_stats["lrc_rescued"] or sc_stats.get("empty_lrc_removed") or sc_stats.get("orphans_removed") or sc_stats["orphan_groups_deduped"]:
+                    clean_stats_total["sidecar_reattached"] += sc_stats["reattached"]
+                    clean_stats_total["sidecar_dups_removed"] += sc_stats["dups_removed"]
+                    clean_stats_total["lrc_rescued"] += sc_stats["lrc_rescued"]
+                    clean_stats_total["empty_lrc_removed"] += sc_stats.get("empty_lrc_removed", 0)
+                    clean_stats_total["orphans_removed"] += sc_stats.get("orphans_removed", 0)
+                    clean_stats_total["orphan_groups_deduped"] += sc_stats["orphan_groups_deduped"]
+                    for td in sc_stats["touched_dirs"]:
+                        jellyfin_touched_dirs.add(td)
+            if any(clean_stats_total.values()):
+                print(
+                    "[Scan] Nettoyage casse/sidecars : "
+                    f"{clean_stats_total['merged_dirs']} dossier(s) fusionné(s), "
+                    f"{clean_stats_total['moved_tracks']} piste(s) déplacée(s), "
+                    f"{clean_stats_total['dropped_audio']} audio plus petit(s) supprimé(s), "
+                    f"{clean_stats_total['sidecar_reattached']} sidecar(s) réaffecté(s), "
+                    f"{clean_stats_total['sidecar_dups_removed']} doublon(s) supprimé(s), "
+                    f"{clean_stats_total['lrc_rescued']} .lrc mis à jour/restauré(s), "
+                    f"{clean_stats_total['empty_lrc_removed']} .lrc vide(s) supprimé(s), "
+                    f"{clean_stats_total['orphans_removed']} orphelin(s) supprimé(s)",
+                    flush=True,
+                )
+
         audio_files, file_lib_map = [], {}
         if is_targeted_import_scan:
             sorted_libs = sorted(
@@ -1461,6 +1527,15 @@ def run_scan_job(force_rebuild: bool = False, organize: bool = True, imported_ma
                                 ff = os.path.join(root, f)
                                 audio_files.append(ff)
                                 file_lib_map[ff] = li
+
+        if is_targeted_import_scan:
+            for imp_dir in {os.path.dirname(fp) for fp in audio_files if fp}:
+                li_imp = app_state.resolve_music_library_for_path(imp_dir)
+                if (li_imp and (li_imp.get("is_fixed") or li_imp.get("readonly"))) or app_state.is_path_readonly(imp_dir):
+                    continue
+                res_imp = audio_core.reconcile_dir_sidecars(imp_dir)
+                if res_imp["touched"]:
+                    jellyfin_touched_dirs.add(imp_dir)
 
         total_audio = len(audio_files)
         st_scan["total"] = total_audio
@@ -1510,6 +1585,8 @@ def run_scan_job(force_rebuild: bool = False, organize: bool = True, imported_ma
 
             imp_meta = imported_map.pop(os.path.abspath(orig_filepath), None) if imported_map else None
             known_track = cached_tracks_map.get(orig_filepath) or cached_tracks_map.get(_norm_path_key(orig_filepath))
+            known_track_id = known_track.id if known_track else None
+            known_track_fp = known_track.filepath if known_track else ""
 
             has_dirty_tag_text = False
             if known_track:
@@ -1527,19 +1604,40 @@ def run_scan_job(force_rebuild: bool = False, organize: bool = True, imported_ma
                     existing_paths.add(known_track.filepath or orig_filepath)
                     existing_paths.add(orig_filepath)
 
-                    lrc_disk = audio_core.find_lrc_file(orig_filepath)
-                    lrc_newer = False
-                    if lrc_disk:
-                        try:
-                            lrc_newer = datetime.utcfromtimestamp(os.path.getmtime(lrc_disk)) > known_track.last_modified
-                        except OSError:
-                            pass
-                    need_lrc_check = (
-                        (not already_sanitized_lrc and (bool(known_track.has_lrc) or bool(lrc_disk)))
-                        or (bool(lrc_disk) != bool(known_track.has_lrc))
-                        or lrc_newer
-                        or known_track.has_synced_lrc is None
-                    )
+                    if _pre_fixed:
+                        need_lrc_check = known_track.has_synced_lrc is None
+                    else:
+                        lrc_disk = audio_core.find_lrc_file(orig_filepath)
+                        lrc_has_text = False
+                        lrc_newer = False
+                        if lrc_disk:
+                            try:
+                                lrc_sz = os.path.getsize(lrc_disk)
+                                if lrc_sz > 256:
+                                    lrc_has_text = True
+                                elif lrc_sz > 0:
+                                    lrc_has_text = bool(audio_core.read_lrc_file(orig_filepath).strip())
+                                if lrc_has_text:
+                                    lrc_newer = datetime.utcfromtimestamp(os.path.getmtime(lrc_disk)) > known_track.last_modified
+                            except OSError:
+                                lrc_has_text = False
+                            if (not lrc_has_text) and (not _pre_ro):
+                                emb_txt = audio_core.sanitize_lyrics_text(audio_core.extract_embedded_lyrics(orig_filepath) or "")
+                                if emb_txt:
+                                    if audio_core.write_lrc_file(orig_filepath, emb_txt):
+                                        lrc_has_text = True
+                                        lrc_newer = True
+                                        jellyfin_touched_dirs.add(os.path.dirname(orig_filepath))
+                                else:
+                                    if audio_core.delete_lrc_file(orig_filepath):
+                                        jellyfin_touched_dirs.add(os.path.dirname(orig_filepath))
+                                    lrc_disk = None
+                        need_lrc_check = (
+                            (not already_sanitized_lrc and (bool(known_track.has_lrc) or lrc_has_text))
+                            or (lrc_has_text != bool(known_track.has_lrc))
+                            or lrc_newer
+                            or known_track.has_synced_lrc is None
+                        )
                     if need_lrc_check:
                         has_l, has_s = audio_core.sync_lyrics_bidirectional(orig_filepath)
                         if bool(known_track.has_lrc) != has_l or bool(known_track.has_synced_lrc) != has_s:
@@ -1548,26 +1646,48 @@ def run_scan_job(force_rebuild: bool = False, organize: bool = True, imported_ma
                             scan_mutated_db = True
                             db.commit()
 
+                    if not _pre_fixed and not _pre_ro:
+                        track_nfo_p = f"{os.path.splitext(orig_filepath)[0]}.nfo"
+                        try:
+                            need_track_nfo = (not os.path.isfile(track_nfo_p)) or os.path.getsize(track_nfo_p) == 0
+                        except OSError:
+                            need_track_nfo = True
+                        if need_track_nfo:
+                            if audio_core.write_track_nfo(orig_filepath, {
+                                "title": known_track.title or "",
+                                "artist": known_track.artist or known_track.album_artist or "",
+                                "album": known_track.album or "",
+                                "track_number": known_track.track_number or "",
+                            }):
+                                jellyfin_touched_dirs.add(os.path.dirname(orig_filepath))
+
                     if known_track.id not in existing_fp_ids:
+                        dur_fp, raw_fp = 0.0, None
                         try:
                             with app_state.FPCALC_SEMAPHORE:
-                                dur, raw_fp = audio_core.compute_fingerprint(orig_filepath, raw=True)
-                            fp_row = db.query(models.TrackFingerprint).filter_by(track_id=known_track.id).first()
-                            if not fp_row:
-                                fp_row = models.TrackFingerprint(track_id=known_track.id)
-                                db.add(fp_row)
-                            fp_row.duration = dur
-                            fp_row.raw_fingerprint = ",".join(map(str, raw_fp))
-                            db.flush()
-                            db.execute(
-                                text("UPDATE track_fingerprints SET fp_tokens = CAST(:toks AS INTEGER[]), fp_bytes = :bin WHERE track_id = :tid"),
-                                {"toks": audio_core.compute_fingerprint_tokens(raw_fp), "bin": encode_fp_bytes(raw_fp), "tid": known_track.id},
-                            )
-                            db.commit()
-                            existing_fp_ids.add(known_track.id)
-                            scan_mutated_db = True
-                        except Exception:
-                            db.rollback()
+                                dur_fp, raw_fp = audio_core.compute_fingerprint(orig_filepath, raw=True)
+                        except Exception as fp_err:
+                            print(f"[Scan] Empreinte ignorée ({os.path.basename(orig_filepath)}): {fp_err}", flush=True)
+                            raw_fp = None
+                        if raw_fp:
+                            try:
+                                with db.begin_nested():
+                                    fp_row = db.query(models.TrackFingerprint).filter_by(track_id=known_track.id).first()
+                                    if not fp_row:
+                                        fp_row = models.TrackFingerprint(track_id=known_track.id)
+                                        db.add(fp_row)
+                                    fp_row.duration = dur_fp
+                                    fp_row.raw_fingerprint = ",".join(map(str, raw_fp))
+                                    db.flush()
+                                    db.execute(
+                                        text("UPDATE track_fingerprints SET fp_tokens = CAST(:toks AS INTEGER[]), fp_bytes = :bin WHERE track_id = :tid"),
+                                        {"toks": audio_core.compute_fingerprint_tokens(raw_fp), "bin": encode_fp_bytes(raw_fp), "tid": known_track.id},
+                                    )
+                                db.commit()
+                                existing_fp_ids.add(known_track.id)
+                                scan_mutated_db = True
+                            except Exception as fp_db_err:
+                                print(f"[Scan] Erreur DB empreinte ({os.path.basename(orig_filepath)}): {fp_db_err}", flush=True)
                     continue
 
             try:
@@ -1680,7 +1800,7 @@ def run_scan_job(force_rebuild: bool = False, organize: bool = True, imported_ma
                 was_already_indexed = (
                     not force_rebuild
                     and not imp_meta
-                    and (orig_filepath in known_paths_before_scan or orig_filepath.lower() in known_paths_lower_before_scan)
+                    and (orig_filepath in known_paths_before_scan or _norm_path_key(orig_filepath) in known_paths_lower_before_scan)
                 )
                 # Sur une piste déjà connue de Jellyfin/Symfonium, on ne déplace le fichier sur disque
                 # QUE si ses tags structurants (artiste/album/titre/n° piste) viennent réellement de changer
@@ -1721,6 +1841,8 @@ def run_scan_job(force_rebuild: bool = False, organize: bool = True, imported_ma
                         relocated_paths_in_scan.add(filepath)
                         relocated_paths_in_scan.add(final_key)
                     old_cached = db.query(models.TrackCache).filter_by(filepath=orig_filepath).first()
+                    if not old_cached and known_track_id:
+                        old_cached = db.query(models.TrackCache).filter_by(id=known_track_id).first()
                     existing_target = db.query(models.TrackCache).filter_by(filepath=filepath).first()
                     if old_cached and not existing_target:
                         old_cached.filepath = filepath
@@ -1740,7 +1862,7 @@ def run_scan_job(force_rebuild: bool = False, organize: bool = True, imported_ma
 
                 if tc_updates:
                     audio_core.enrich_jellyfin_tags(filepath)
-                if audio_core.sync_cover_bidirectional(filepath):
+                if (not _pre_fixed and not _pre_ro) and audio_core.sync_cover_bidirectional(filepath):
                     chash_now, cdim_now = audio_core.get_cover_info(filepath)
                     effective_tags["has_cover"] = chash_now != "none"
                     effective_tags["cover_hash"] = chash_now
@@ -1749,11 +1871,26 @@ def run_scan_job(force_rebuild: bool = False, organize: bool = True, imported_ma
                     has_lrc_sync, has_synced_sync = audio_core.sync_lyrics_bidirectional(filepath)
                     effective_tags["has_lrc"] = has_lrc_sync
                     effective_tags["has_synced_lrc"] = has_synced_sync
+                    if not has_lrc_sync:
+                        audio_core.delete_lrc_file(filepath)
+                    track_nfo_p = f"{os.path.splitext(filepath)[0]}.nfo"
+                    try:
+                        need_track_nfo = (not os.path.isfile(track_nfo_p)) or os.path.getsize(track_nfo_p) == 0
+                    except OSError:
+                        need_track_nfo = True
+                    if need_track_nfo:
+                        if audio_core.write_track_nfo(filepath, effective_tags):
+                            jellyfin_touched_dirs.add(os.path.dirname(filepath))
 
                 existing_paths.add(filepath)
                 tags = effective_tags
                 db.flush()
                 track = db.query(models.TrackCache).filter_by(filepath=filepath).first()
+                if not track and known_track_id and final_key == orig_key:
+                    track = db.query(models.TrackCache).filter_by(id=known_track_id).first()
+                    if track and track.filepath != filepath:
+                        track.filepath = filepath
+                        track.filename = os.path.basename(filepath)
                 is_new_track = (
                     not force_rebuild
                     and track is None
@@ -1837,26 +1974,33 @@ def run_scan_job(force_rebuild: bool = False, organize: bool = True, imported_ma
                 if track.id not in existing_fp_ids:
                     fp_row = db.query(models.TrackFingerprint).filter_by(track_id=track.id).first()
                     if not fp_row or not fp_row.raw_fingerprint:
+                        dur_fp, raw_fp = 0.0, None
                         try:
                             with app_state.FPCALC_SEMAPHORE:
-                                dur, raw_fp = audio_core.compute_fingerprint(filepath, raw=True)
-                            if not fp_row:
-                                fp_row = models.TrackFingerprint(track_id=track.id)
-                                db.add(fp_row)
-                            fp_row.duration = dur
-                            fp_row.raw_fingerprint = ",".join(map(str, raw_fp))
-                            db.flush()
-                            db.execute(
-                                text("UPDATE track_fingerprints SET fp_tokens = CAST(:toks AS INTEGER[]), fp_bytes = :bin WHERE track_id = :tid"),
-                                {"toks": audio_core.compute_fingerprint_tokens(raw_fp), "bin": encode_fp_bytes(raw_fp), "tid": track.id},
-                            )
-                            existing_fp_ids.add(track.id)
-                        except Exception:
-                            pass
+                                dur_fp, raw_fp = audio_core.compute_fingerprint(filepath, raw=True)
+                        except Exception as fp_err:
+                            print(f"[Scan] Empreinte ignorée ({os.path.basename(filepath)}): {fp_err}", flush=True)
+                            raw_fp = None
+                        if raw_fp:
+                            try:
+                                with db.begin_nested():
+                                    if not fp_row:
+                                        fp_row = models.TrackFingerprint(track_id=track.id)
+                                        db.add(fp_row)
+                                    fp_row.duration = dur_fp
+                                    fp_row.raw_fingerprint = ",".join(map(str, raw_fp))
+                                    db.flush()
+                                    db.execute(
+                                        text("UPDATE track_fingerprints SET fp_tokens = CAST(:toks AS INTEGER[]), fp_bytes = :bin WHERE track_id = :tid"),
+                                        {"toks": audio_core.compute_fingerprint_tokens(raw_fp), "bin": encode_fp_bytes(raw_fp), "tid": track.id},
+                                    )
+                                existing_fp_ids.add(track.id)
+                            except Exception as fp_db_err:
+                                print(f"[Scan] Erreur DB empreinte ({os.path.basename(filepath)}): {fp_db_err}", flush=True)
 
-                if idx % 10 == 0:
-                    db.commit()
-                    db.expire_all()
+                db.commit()
+                cached_tracks_map[filepath] = track
+                cached_tracks_map[final_key] = track
                 if idx % 100 == 0:
                     if scan_mutated_db:
                         app_state.bump_library_version()
@@ -1864,7 +2008,11 @@ def run_scan_job(force_rebuild: bool = False, organize: bool = True, imported_ma
                         app_state.bump_history_version()
             except Exception as e:
                 db.rollback()
-                print(f"Erreur scan sur {orig_filepath}: {e}")
+                if known_track_id and os.path.exists(orig_filepath):
+                    existing_paths.add(orig_filepath)
+                    if known_track_fp:
+                        existing_paths.add(known_track_fp)
+                print(f"Erreur scan sur {orig_filepath}: {e}", flush=True)
                 continue
 
         db.commit()
@@ -1890,6 +2038,17 @@ def run_scan_job(force_rebuild: bool = False, organize: bool = True, imported_ma
                     scan_mutated_db = True
                 else:
                     active_tracks.append(cached)
+            db.flush()
+            orphan_fp_res = db.execute(
+                text(
+                    "DELETE FROM track_fingerprints tf "
+                    "WHERE tf.track_id IS NULL "
+                    "OR NOT EXISTS (SELECT 1 FROM tracks tc WHERE tc.id = tf.track_id)"
+                )
+            )
+            if orphan_fp_res.rowcount:
+                print(f"[Scan] Purge de {orphan_fp_res.rowcount} empreinte(s) orpheline(s)", flush=True)
+                scan_mutated_db = True
 
         tracks_by_dir: dict[str, list[models.TrackCache]] = {}
         for t in active_tracks:
@@ -1933,6 +2092,12 @@ def run_scan_job(force_rebuild: bool = False, organize: bool = True, imported_ma
                     except Exception:
                         pass
 
+            if app_state.is_fixed_library_path(album_dir) or app_state.is_path_readonly(album_dir):
+                for t in dir_tracks:
+                    if t.has_nfo:
+                        t.has_nfo = False
+                        scan_mutated_db = True
+                continue
             nfo_exists = os.path.exists(os.path.join(album_dir, "album.nfo"))
             if not nfo_exists and not (organize and album_val):
                 continue
@@ -2032,7 +2197,7 @@ def run_scan_job(force_rebuild: bool = False, organize: bool = True, imported_ma
         st_scan["counter_label"] = "Nettoyage"
         st_scan["current_file"] = "Nettoyage des dossiers sans piste audio..."
         for li in target_libs:
-            if not bool(li.get("is_fixed")):
+            if not bool(li.get("is_fixed")) and not bool(li.get("readonly")) and not app_state.is_path_readonly(li["path"]):
                 cleanup_orphan_directories(li["path"])
         if artist_photo_changed or force_rebuild:
             app_state.invalidate_artist_photos_cache()
@@ -2572,6 +2737,7 @@ def _run_auto_tag_fingerprint_job(req: AutoTagFingerprintRequest, api_key: str):
                 continue
 
             best_hit = None
+            best_rank = -1.0
             for cand in ac_list:
                 fp_sc = float(cand.get("fingerprint_score") or cand.get("score") or 0.0)
                 if fp_sc < req.min_fp_score:
@@ -2582,8 +2748,11 @@ def _run_auto_tag_fingerprint_job(req: AutoTagFingerprintRequest, api_key: str):
                 txt_sc = _text_overlap_similarity(ref_artist, ref_title, cand.get("artist") or "", cand.get("title") or "")
                 if txt_sc < req.min_text_score:
                     continue
-                best_hit = {**cand, "fp_score": fp_sc, "text_score": txt_sc}
-                break
+                dur_bonus = max(0.0, 10.0 - abs(cand_dur - tr.duration) * 2.0) if (tr.duration and tr.duration > 0 and cand_dur > 0) else 2.0
+                rank = float(cand.get("score") or fp_sc) * 0.55 + txt_sc * 0.35 + dur_bonus
+                if rank > best_rank:
+                    best_rank = rank
+                    best_hit = {**cand, "fp_score": fp_sc, "text_score": txt_sc}
 
             if not best_hit:
                 st["skipped"] += 1

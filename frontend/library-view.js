@@ -1402,16 +1402,16 @@ async function renderLibrary(options = {}) {
             }
 
             if (totalMatched === 0) {
-                container.innerHTML = `<p class="text-sm text-slate-400 py-10 text-center">Aucun album ne correspond à ces critères.</p>`;
+                container.innerHTML = `<p data-i18n-ui class="text-sm text-slate-400 py-10 text-center">Aucun album ne correspond à ces critères.</p>`;
                 return;
             }
 
             const cards = shownAlbums.map((a, idx) => {
                 const multiCoverBadge = a.coverCount > 1
-                    ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30">${a.coverCount} pochettes</span>`
+                    ? `<span data-i18n-ui class="px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30">${a.coverCount} pochettes</span>`
                     : "";
                 const multiAlbumArtistBadge = a.albumArtistCount > 1
-                    ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-medium bg-purple-500/15 text-purple-300 border border-purple-500/30">${a.albumArtistCount} artistes</span>`
+                    ? `<span data-i18n-ui class="px-1.5 py-0.5 rounded text-[10px] font-medium bg-purple-500/15 text-purple-300 border border-purple-500/30">${a.albumArtistCount} artistes</span>`
                     : "";
                 const canEditArtist = isKnownArtistName(a.artist);
                 const artistPayload = canEditArtist ? JSON.stringify(a.artist).replace(/'/g, "&#39;") : "";
@@ -1431,7 +1431,7 @@ async function renderLibrary(options = {}) {
                         <div class="font-semibold text-white text-sm truncate">${escapeHtml(a.album)}</div>
                         <div class="text-xs text-slate-400 truncate">${escapeHtml(a.artist)}</div>
                         <div class="flex flex-wrap items-center gap-1.5 mt-1">
-                            <span class="text-[11px] text-blue-400">${a.trackCount} ${a.trackCount > 1 ? "pistes" : "piste"}</span>
+                            <span data-i18n-ui class="text-[11px] text-blue-400">${a.trackCount} ${a.trackCount > 1 ? "pistes" : "piste"}</span>
                             ${_renderGroupSummaryPill(a.bitrateSummary)}
                             ${multiCoverBadge}
                             ${multiAlbumArtistBadge}

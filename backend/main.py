@@ -304,6 +304,24 @@ def ensure_db_indexes(db: Session):
         "CREATE INDEX IF NOT EXISTS ix_tracks_trgm_artist ON tracks USING gin (lower(coalesce(artist, '')) gin_trgm_ops);",
         "CREATE INDEX IF NOT EXISTS ix_tracks_trgm_album ON tracks USING gin (lower(coalesce(album, '')) gin_trgm_ops);",
         "CREATE INDEX IF NOT EXISTS ix_import_history_created_at ON import_history (created_at DESC);",
+        """DELETE FROM track_fingerprints tf
+        WHERE tf.track_id IS NULL
+           OR NOT EXISTS (SELECT 1 FROM tracks tc WHERE tc.id = tf.track_id);""",
+        "ALTER TABLE track_fingerprints ALTER COLUMN track_id SET NOT NULL;",
+        """DO $$
+        BEGIN
+            IF NOT EXISTS (
+                SELECT 1
+                FROM pg_constraint
+                WHERE contype = 'f'
+                  AND conrelid = 'track_fingerprints'::regclass
+                  AND confrelid = 'tracks'::regclass
+            ) THEN
+                ALTER TABLE track_fingerprints
+                ADD CONSTRAINT fk_track_fingerprints_track_id
+                FOREIGN KEY (track_id) REFERENCES tracks(id) ON DELETE CASCADE;
+            END IF;
+        END $$;""",
     ]
     for stmt in statements:
         try:
@@ -328,12 +346,14 @@ def init_defaults():
         if not libs_rows:
             row_m = db_fast.query(models.AppSetting).filter_by(key="music_dir").first()
             init_dir = os.path.abspath(row_m.value.strip()) if (row_m and (row_m.value or "").strip() and os.path.isdir(os.path.abspath(row_m.value.strip()))) else os.path.abspath(app_state.MUSIC_DIR)
-            def_lib = models.MusicLibrary(name="Bibliothèque principale", path=init_dir, is_default=True, sort_order=0)
-            db_fast.add(def_lib)
-            db_fast.commit()
-            db_fast.refresh(def_lib)
-            libs_rows = [def_lib]
-        app_state.set_music_libraries([{"id": l.id, "name": l.name, "path": l.path, "is_default": l.is_default, "is_fixed": bool(getattr(l, "is_fixed", False)), "sort_order": l.sort_order} for l in libs_rows])
+            if os.path.isdir(init_dir):
+                def_lib = models.MusicLibrary(name="Bibliothèque principale", path=init_dir, is_default=True, sort_order=0)
+                db_fast.add(def_lib)
+                db_fast.commit()
+                db_fast.refresh(def_lib)
+                libs_rows = [def_lib]
+        if libs_rows:
+            app_state.set_music_libraries([{"id": l.id, "name": l.name, "path": l.path, "is_default": l.is_default, "is_fixed": bool(getattr(l, "is_fixed", False)), "sort_order": l.sort_order} for l in libs_rows])
         user = db_fast.query(models.User).first()
         if not user:
             db_fast.add(models.User(username=app_state.DEFAULT_USER, hashed_password=app_state.hash_password(app_state.DEFAULT_PASS)))
@@ -548,6 +568,10 @@ def init_defaults():
                 ready=True,
                 log_line="[OK] Startup complete — library and cover atlas sheets ready.",
             )
+            if os.getenv("SCAN_AT_STARTUP", "false").strip().lower() in ("1", "true", "yes", "on"):
+                if app_state.get_music_libraries():
+                    print("[Boot] SCAN_AT_STARTUP=true — launching startup library scan...", flush=True)
+                    threading.Thread(target=system_router.run_scan_job, args=(False, True), daemon=True).start()
         except Exception as boot_err:
             import traceback
             traceback.print_exc()

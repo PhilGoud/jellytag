@@ -7,11 +7,11 @@ def cleanup_orphan_directories(base_dir: str):
     """Supprime récursivement tout dossier ne contenant aucune piste audio ni sous-dossier valide."""
     if not os.path.isdir(base_dir) or not os.access(base_dir, os.W_OK):
         return
-    if app_state.is_fixed_library_path(base_dir):
+    if app_state.is_fixed_library_path(base_dir) or app_state.is_path_readonly(base_dir):
         return
     base_abs = os.path.abspath(base_dir)
     for root, _, _ in os.walk(base_dir, topdown=False):
-        if os.path.abspath(root) == base_abs or app_state.is_fixed_library_path(root):
+        if os.path.abspath(root) == base_abs or app_state.is_fixed_library_path(root) or app_state.is_path_readonly(root):
             continue
         rel_parts = os.path.relpath(root, base_dir).split(os.sep)
         if any(part.startswith(".") for part in rel_parts):

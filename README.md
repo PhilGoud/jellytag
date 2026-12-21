@@ -3,7 +3,7 @@
 [![Docker Hub](https://img.shields.io/docker/v/philgoud/jellytag?label=Docker%20Hub&logo=docker&color=2496ED)](https://hub.docker.com/r/philgoud/jellytag)
 [![GitHub](https://img.shields.io/github/v/tag/PhilGoud/jellytag?label=GitHub&logo=github)](https://github.com/PhilGoud/jellytag)
 
-**Jellytag** (`philgoud/jellytag:latest` / `philgoud/jellytag:10.5.2`) is a self-hosted web (**PWA**) music management, quality control, and metadata editing application built for **Jellyfin**.
+**Jellytag** (`philgoud/jellytag:latest`) is a self-hosted web (**PWA**) music management, quality control, and metadata editing application built for **Jellyfin**.
 
 Deployed via Docker Compose, it centralizes organization, enrichment (tags, MusicBrainz UUIDs, BPM, cover art, `.lrc` lyrics, **ReplayGain**), direct **Jellyfin** API synchronization, acoustic deduplication, and audio upgrades across your libraries (`MP3`, `FLAC`, `M4A`, `AAC`, `OGG`, `OPUS`, `WAV`), while keeping strict consistency with Jellyfin (`album.nfo`, `artist.nfo`, embedded covers + `cover.jpg`, `.lrc` files, and `folder.jpg`).
 

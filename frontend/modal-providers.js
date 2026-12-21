@@ -497,9 +497,11 @@ function renderProviderResults(results, alreadySorted = false) {
         const genreBadgeHtml = isGenreOnlySearch && r.genre
             ? `<span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-violet-500/20 text-violet-300 border border-violet-500/30">${escapeHtml(r.genre)}</span>`
             : "";
-        const trackNumBadgeHtml = isTrackNumOnlySearch && r.track_number
+        const trackNumBadgeHtml = (isTrackNumOnlySearch && r.track_number)
             ? `<span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/35">#${escapeHtml(r.track_number)}${r.track_count ? `/${escapeHtml(String(r.track_count))}` : ""}</span>`
-            : "";
+            : (((PROVIDER_SEARCH_CONTEXT === "track" || PROVIDER_SEARCH_CONTEXT === "fingerprint") && MODAL_MODE !== "album" && r.track_number)
+                ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-mono bg-emerald-500/15 text-emerald-300 border border-emerald-500/30" title="${escapeHtml((typeof window.t === "function" ? window.t : (x) => x)("Numéro de piste"))}">#${escapeHtml(r.track_number)}</span>`
+                : "");
 
         const tagSummaryParts = [
             r.artist,
@@ -544,6 +546,17 @@ function renderProviderResults(results, alreadySorted = false) {
             ? `${r.artist || ""}${validYear ? `${r.artist ? " " : ""}(${validYear})` : ""}${r.genre ? ` • ${r.genre}` : ""}`
             : `${r.album || ""}${validYear ? `${r.album ? " " : ""}(${validYear})` : ""}${trackCountHint}${r.genre ? ` • ${r.genre}` : ""}`;
 
+        const acoustIdDurBadge = (() => {
+            if ((r.provider !== "AcoustID" && PROVIDER_SEARCH_CONTEXT !== "fingerprint" && PROVIDER_SEARCH_CONTEXT !== "track") || MODAL_MODE === "album") return "";
+            const dSec = Number(r.duration || 0);
+            if (!(dSec > 0)) return "";
+            const trFn = typeof window.t === "function" ? window.t : (x) => x;
+            const tipKey = r.provider === "AcoustID" ? "Durée AcoustID" : "Durée";
+            const durText = `<span class="text-[10px] font-mono text-slate-300" title="${escapeHtml(trFn(tipKey))}">${escapeHtml(formatDuration(dSec))}</span>`;
+            const deltaPill = formatDurationDeltaPill(r.duration_diff);
+            return `<span class="inline-flex items-center gap-1 shrink-0">${durText}${deltaPill}</span>`;
+        })();
+
         const cachedDimBadge = r.cover_dimensions
             ? (() => {
                 const m = String(r.cover_dimensions).match(/(\d+)\s*[x×]\s*(\d+)/i);
@@ -570,6 +583,7 @@ function renderProviderResults(results, alreadySorted = false) {
                             ${r.score}% match
                         </span>
                         <span class="text-[10px] ${r.provider === 'AcoustID' ? 'text-purple-400 font-semibold' : (r.provider === 'YouTube Music' ? 'text-rose-400 font-semibold' : (r.provider === 'Deezer' ? 'text-fuchsia-400 font-semibold' : 'text-slate-400'))}">${r.provider}</span>
+                        ${acoustIdDurBadge}
                         ${cachedDimBadge}
                         ${r.is_compilation ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-800 text-slate-400 border border-slate-700">Compilation</span>` : ""}
                     </div>
@@ -604,6 +618,10 @@ async function searchProviders(forceRefresh = false) {
     pane.errorHtml = "";
     pane.progressMsg = "Recherche sur iTunes, Deezer et MusicBrainz...";
 
+    const trackId = Number(document.getElementById("modal-track-id")?.value || 0);
+    const localTrack = typeof findLocalTrackById === "function" ? findLocalTrackById(trackId) : null;
+    const localDur = MODAL_MODE !== "album" ? (Number(localTrack?.duration) || 0) : 0;
+
     const artist = document.getElementById("modal-artist").value;
     const album = document.getElementById("modal-album").value;
     const title = document.getElementById("modal-title").value;
@@ -613,6 +631,7 @@ async function searchProviders(forceRefresh = false) {
 
     try {
         const params = new URLSearchParams({ artist, album, title });
+        if (localDur > 0) params.set("local_duration", String(localDur));
         const res = await apiFetch(`/api/providers/search?${params.toString()}`);
         const raw = res.ok ? await res.json() : [];
         if (epoch !== MODAL_SEARCH_SESSION_EPOCH || reqSeq !== pane.seq) return;
@@ -1006,11 +1025,11 @@ function renderLyricsProviderResults(results) {
 
     list.innerHTML = LYRICS_RESULTS.map((r, idx) => {
         const syncBadge = r.synced
-            ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-500/35">Synchronisées (.lrc)</span>`
-            : `<span class="px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-800 text-slate-300 border border-slate-700">Texte brut</span>`;
+            ? `<span data-i18n-ui class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-500/35">Synchronisées (.lrc)</span>`
+            : `<span data-i18n-ui class="px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-800 text-slate-300 border border-slate-700">Texte brut</span>`;
         const durPill = r.duration > 0 ? `<span class="text-[10px] font-mono text-slate-300">${escapeHtml(formatDuration(r.duration))}</span>` : "";
         const deltaPill = formatDurationDeltaPill(r.duration_diff);
-        const linesPill = r.line_count ? `<span class="text-[10px] font-mono text-slate-500">${r.line_count} lignes</span>` : "";
+        const linesPill = r.line_count ? `<span data-i18n-ui class="text-[10px] font-mono text-slate-500">${r.line_count} ligne${r.line_count > 1 ? "s" : ""}</span>` : "";
         const previewLines = String(r.preview || "")
             .split(/\n|(?: \/ )/)
             .map(s => s.trim())

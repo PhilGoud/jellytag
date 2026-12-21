@@ -236,6 +236,7 @@ function populateModalLibrarySelect(selId = null, allowMixed = false) {
     if (!libs.length) opts.push(`<option value="">Bibliothèque principale</option>`);
     else for (const l of libs) opts.push(`<option value="${l.id}">${escapeHtml(l.name)}${l.is_default ? " ★" : ""} (${escapeHtml(l.path)})</option>`);
     sel.innerHTML = opts.join("");
+    if (window.JELLYTAG_I18N?.getLang?.() === "en" && typeof window.applyI18nDom === "function") window.applyI18nDom(sel);
     if (allowMixed) sel.value = "";
     else if (selId !== null && libs.some(l => Number(l.id) === Number(selId))) sel.value = String(selId);
     else { const d = libs.find(l => l.is_default) || libs[0]; if (d) sel.value = String(d.id); }

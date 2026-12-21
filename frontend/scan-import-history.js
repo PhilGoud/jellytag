@@ -18,7 +18,14 @@ let QUEUE_BATCH_PEAK = 0;
 
 async function confirmScanLibraries(targetLibs, force = false) {
     const libs = Array.isArray(targetLibs) ? targetLibs : [];
-    const tr = (txt) => (typeof t === "function" ? t(txt) : txt);
+    const tr = (txt, vars = null) => {
+        if (typeof t === "function") return t(txt, vars);
+        if (!vars) return txt;
+        let out = txt;
+        for (const [k, v] of Object.entries(vars)) out = out.replaceAll(`{${k}}`, String(v ?? ""));
+        return out;
+    };
+    const trDefaultLibName = (n) => (n === "Bibliothèque principale" ? tr("Bibliothèque principale") : n);
     const hasReadonly = libs.some(l => Boolean(l?.readonly));
     const hasFixed = libs.some(l => !l?.readonly && Boolean(l?.is_fixed));
     const hasDefault = libs.some(l => !l?.readonly && !l?.is_fixed);
@@ -33,7 +40,7 @@ async function confirmScanLibraries(targetLibs, force = false) {
                 : `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0">${escapeHtml(tr("Par défaut"))}</span>`);
         return `<div class="flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl bg-[#090e1a] border border-slate-800/90">
             <div class="min-w-0 flex-1">
-                <div class="text-xs font-semibold text-white truncate">${escapeHtml(l?.name || "Musique")}</div>
+                <div class="text-xs font-semibold text-white truncate">${escapeHtml(trDefaultLibName(l?.name || "Musique"))}</div>
                 ${l?.path ? `<div class="text-[11px] font-mono text-slate-400 truncate">${escapeHtml(l.path)}</div>` : ""}
             </div>${badge}</div>`;
     }).join("");
@@ -82,7 +89,7 @@ async function confirmScanLibraries(targetLibs, force = false) {
         </div>`;
 
     return showConfirmModal({
-        title: libs.length === 1 ? `${tr("Scanner la bibliothèque")} « ${libs[0]?.name || "Musique"} »` : tr("Lancer la synchronisation des bibliothèques"),
+        title: libs.length === 1 ? tr("Scanner la bibliothèque « {name} »", { name: trDefaultLibName(libs[0]?.name || "Musique") }) : tr("Lancer la synchronisation des bibliothèques"),
         rawMessage: true, message: "", htmlBody,
         confirmText: tr("Lancer le scan"),
         variant: force ? "warning" : "primary",
@@ -432,7 +439,7 @@ function renderImportHistory() {
     }
 
     if (!filtered.length) {
-        listEl.innerHTML = `<p class="text-xs text-slate-400 py-6 text-center">Aucun élément enregistré sur les 30 derniers jours pour ce filtre.</p>`;
+        listEl.innerHTML = `<p data-i18n-ui class="text-xs text-slate-400 py-6 text-center">Aucun élément enregistré sur les 30 derniers jours pour ce filtre.</p>`;
         return;
     }
 
@@ -1251,9 +1258,10 @@ async function addMusicLibrary() {
         await loadMusicLibrariesUi();
         if (typeof loadLibraryFilterOptions === "function") await loadLibraryFilterOptions();
         if (typeof pollStatusOnce === "function") await pollStatusOnce();
+        const trAdd = typeof window.t === "function" ? window.t : (x) => x;
         showInfoToast(
             "Bibliothèque ajoutée",
-            `${name} (${path}) — ajouté, scan initial en cours`
+            `${name} (${path}) — ${trAdd("prête à être scannée")}`
         );
     } else {
         const e = await res.json().catch(() => ({}));
