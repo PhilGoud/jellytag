@@ -15,7 +15,7 @@ Deployed via Docker Compose, it centralizes organization, enrichment (tags, Musi
 
 - **All-in-one web & mobile (PWA)**: brings together tag editing, lyrics management (`.lrc` + tags), automatic **ReplayGain**, **BPM** detection, library organization, acoustic deduplication, downloading (`yt-dlp`), and direct sharing from YouTube Music on mobile in your browser.
 - **Multi-library support**: manage multiple distinct music libraries (e.g., *Music*, *Compilations*, *Kids*, *FLAC*), filter KPIs and views on the fly via the dedicated selector, or run **library-scoped scans**.
-- **Fixed libraries (`is_fixed`)**: lock file paths and filenames on dedicated libraries so scans and album edits never move or rename existing files or clean up duplicates/empty files/orphan folders, while still allowing metadata updates, cover/lyrics/NFO edits, and in-place audio replacement (overwriting existing files at their exact path or using a manually set path when absent).
+- **Fixed libraries (`is_fixed`)**: strictly lock filesystem layout and sidecars on dedicated libraries — scans and edits never move, rename, write, or delete sidecars (`.lrc`, `.nfo`, `.txt`, `album.nfo`, `artist.nfo`), folder covers (`cover.jpg`, `folder.jpg`), or empty/orphan directories. Only manual edits to embedded audio metadata (tags, embedded cover art, embedded lyrics) and in-place audio replacement remain allowed.
 - **Library management & i18n (`10.2`)**: click a library name to rename it inline, remove redundant default-library badges/buttons while keeping automatic fallback, and display `"Lock"` (`"Fixer"` in French) when fixed mode is inactive.
 - **Native Jellyfin integration**: your audio tags and local files remain the source of truth. Jellytag syncs `album.nfo` and `artist.nfo` (including MusicBrainz UUIDs), manages `folder.jpg` and `cover.jpg`, sends targeted Jellyfin notifications after edits (without triggering full scans that disrupt Symfonium), and includes an automated **Jellyfin library audit** with one-click conflict resolution.
 - **Draft mode & safety**: cover edits (upload, crop, stretch, delete), lyrics, album reviews/ratings, and album edits are written to disk only when clicking **Save** (simple discard on close). Side-by-side **Current vs. New** dual player before replacing any audio file.
@@ -88,8 +88,8 @@ The home view filters your libraries across 3 levels, with subtle blurring durin
 #### Track, BPM & Lyrics Modal (`.lrc` + tags)
 
 - **Field-targeted searches** for **Title**, **Year**, **Genre**, and **Cover** with a **Tag** button to apply all metadata and MusicBrainz UUIDs from a match, plus manual or automatic **BPM** calculation (used by Jellyfin Smart Mixes).
-- **Global identification** via **iTunes**, **Deezer**, **MusicBrainz** (with compilation penalty) or **AcoustID / Chromaprint** acoustic fingerprinting.
-- **Lyrics editor & search**: reads `.lrc` files or embedded tags (`USLT`/`SYLT`, `LYRICS`, `©lyr`), supports free paste, `.lrc`/`.txt` import, and online search (**LRCLIB**, **NetEase**, **Lyrics.ovh**) with `% match` score, *Synced (.lrc)* badge, and preview. On save, Jellytag writes to both the `.lrc` file and embedded audio tags (or removes both if cleared).
+- **Global identification** via **iTunes**, **Deezer**, **MusicBrainz** (with compilation penalty) or **AcoustID / Chromaprint** acoustic fingerprinting, with track duration displayed in both fingerprint and provider search results.
+- **Lyrics editor & search**: reads `.lrc` files or embedded tags (`USLT`/`SYLT`, `LYRICS`, `©lyr`), supports free paste, `.lrc`/`.txt` import, and online search (**LRCLIB**, **NetEase**, **Lyrics.ovh**) with `% match` score, *Synced (.lrc)* badge, and preview. On save, Jellytag writes to both the `.lrc` file and embedded audio tags (or removes both if cleared; embedded tags only in fixed libraries).
 - **Audio replacement**: YouTube Music preview, `yt-dlp` download, side-by-side comparison in the **Current** vs. **New** dual player, and automatic recalculation of **ReplayGain**, **BPM**, and acoustic fingerprint.
 
 ![Track Edit Modal](https://i.imgur.com/5HhvwmA.png)
@@ -108,10 +108,10 @@ The home view filters your libraries across 3 levels, with subtle blurring durin
 
 - **Music libraries & targeted scans**: add as many root folders as needed (e.g., `/music`, `/medias/Musique` to match Jellyfin) and run either a **full scan** or a **library-specific scan**.
 - **Indexing, Prep & Optimization (*Information* accordion)**:
-  - **Audio & streaming**: lossless `faststart` optimization on M4A/MP4, exact duration probing via `ffmpeg` (plus auto-repair of broken Xing/VBR headers and misnamed extensions via `ffprobe`/`ffmpeg`), **ReplayGain EBU R128** normalization (track & album), and Chromaprint fingerprints.
+  - **Audio & streaming**: lossless `faststart` optimization on M4A/MP4, exact duration probing via `ffmpeg` (plus auto-repair of broken Xing/VBR headers and misnamed extensions via `ffprobe`/`ffmpeg`), **ReplayGain EBU R128** normalization (track & album), and Chromaprint fingerprints (with automatic error-tolerant PCM `ffmpeg → fpcalc` fallback preserving true duration via `ffprobe` for files with corrupted frames, skipping tracks shorter than `3s`).
   - **Jellyfin tags**: cleans generic placeholders (*Unknown Album*, `Track XX`, `0000`…), writes article/accent-stripped sort tags (`*SORT`), detects `DISCNUMBER`, marks `COMPILATION`, and splits `feat.` / multi-artists.
-  - **Artwork, lyrics & NFO**: two-way sync between `cover.jpg` ↔ embedded tags (standard JPEG conversion, keeping highest resolution) and `.lrc` ↔ embedded lyrics, updates `album.nfo` & `artist.nfo`, fetches artist `folder.jpg` automatically (Deezer ≥ 95%), and builds thumbnail atlases.
-  - **Organization & hygiene**: normalizes **Title Case**, files tracks into `<Root>/<Artist>/<Album>/<Track> - <Title>.<ext>` (`1-01` for multi-disc), keeps the largest file on duplicates, removes empty (`0-byte`) files / orphan folders, and sends targeted Jellyfin notifications.
+  - **Artwork, lyrics & NFO**: two-way sync between `cover.jpg` ↔ embedded tags (standard JPEG conversion, keeping highest resolution) and `.lrc` ↔ embedded lyrics (ignoring/deleting empty `0-byte` `.lrc` files or restoring them from embedded tags), automatically regenerates missing or empty track `<track>.nfo` XML files, updates `album.nfo` & `artist.nfo`, fetches artist `folder.jpg` automatically (Deezer ≥ 95%), and builds thumbnail atlases (all sidecar and folder writes are skipped in fixed and read-only libraries).
+  - **Organization & hygiene**: normalizes **Title Case**, files tracks into `<Root>/<Artist>/<Album>/<Track> - <Title>.<ext>` (`1-01` for multi-disc), keeps the largest file on duplicates, removes empty (`0-byte`) files, orphan sidecars (`.lrc`, `.nfo`, `.txt`, excluding `album.nfo` / `artist.nfo`), and orphan folders (skipped in fixed and read-only libraries), purges orphan fingerprint rows in PostgreSQL, and sends targeted Jellyfin notifications.
 - **Safe import (`/import`)**: manual or automatic (60 s), target library selection, companion `.lrc` copying, and optional **Delete source (SHA-256 hash verification)**.
 - **YouTube Music & playlists**: streaming search by keywords, track URL, or **playlist/album URL** (opens the pre-filled album modal), with tag pre-population during download.
 - **Download queue & anti-rate-limit**: stacked visual queue with progressive cooldowns (`1, 2, 3, 5, 7, 11 min`) on `HTTP 403`/`429`.
@@ -156,7 +156,7 @@ Works **without an API key or account** for most sources:
 
 The stack runs 3 containers: **`db`** (`postgres:15`), **`ytdlp-pot`** (`bgutil-ytdlp-pot-provider`, local PO Token generator to avoid 403s), and **`web`** (`philgoud/jellytag:latest`, listening internally on port `1233`).
 
-> **Before starting**: replace `change_me_db_password`, `change_me_admin_password`, and `change_me_random_secret_key`. The `web` container needs **read/write** access to writable music folders and `/import` (libraries mounted with `:ro` or marked read-only are protected against writes and deletions). Keep `./pgdata` and `./cache` for persistence.
+> **Before starting**: copy the templates (`cp .env.example .env && cp docker-compose.example.yml docker-compose.yml`) and replace the placeholder secrets and paths in `.env` (both `.env` and local `docker-compose.yml` are git-ignored). The `web` container needs **read/write** access to writable music folders and `/import` (libraries mounted with `:ro` or marked read-only are protected against writes and deletions). Keep `${APPDATA_HOST_PATH}/postgres_data` and `${APPDATA_HOST_PATH}/cache` for persistence.
 >
 > **Jellyfin tip**: mount your music libraries at the same paths used in Jellyfin (and register them under **Files → Music libraries**).
 
@@ -169,10 +169,10 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: jellytag
-      POSTGRES_PASSWORD: change_me_db_password
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-jellytag_db_password}
       POSTGRES_DB: jellytag_db
     volumes:
-      - ./pgdata:/var/lib/postgresql/data
+      - ${APPDATA_HOST_PATH:-./data}/postgres_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U jellytag -d jellytag_db"]
       interval: 5s
@@ -186,6 +186,8 @@ services:
     restart: unless-stopped
 
   web:
+    # Uncomment to build locally instead of pulling from Docker Hub
+    # build: .
     image: philgoud/jellytag:latest
     container_name: jellytag_web
     restart: unless-stopped
@@ -195,27 +197,33 @@ services:
       ytdlp-pot:
         condition: service_started
     ports:
-      - "8000:1233"
+      - "1233:1233"
     environment:
       PYTHONUNBUFFERED: "1"
-      DATABASE_URL: postgresql://jellytag:change_me_db_password@db:5432/jellytag_db
-      ADMIN_USER: admin
-      ADMIN_PASS: change_me_admin_password
-      SECRET_KEY: change_me_random_secret_key
+      DATABASE_URL: postgresql://jellytag:${POSTGRES_PASSWORD:-jellytag_db_password}@db:5432/jellytag_db
+      SECRET_KEY: ${SECRET_KEY:-generate_a_long_random_secret_key_here}
+      ADMIN_USER: ${ADMIN_USER:-admin}
+      ADMIN_PASS: ${ADMIN_PASS:-change_me_please}
       MUSIC_DIR: /music
-      ACOUSTID_API_KEY: ""
+      ACOUSTID_API_KEY: ${ACOUSTID_API_KEY:-}
+      JELLYFIN_URL: ${JELLYFIN_URL:-}
+      JELLYFIN_API_KEY: ${JELLYFIN_API_KEY:-}
       YTDLP_POT_BASE_URL: http://ytdlp-pot:4416
+      SCAN_AT_STARTUP: ${SCAN_AT_STARTUP:-false}
     volumes:
-      - ./cache:/tmp/jellytag_covers
-      - /path/to/your/music/library:/music
-      - /path/to/your/import/folder:/import
+      - ${APPDATA_HOST_PATH:-./data}/cache:/tmp/jellytag_covers
+      - ${MUSIC_HOST_PATH:-/path/to/your/music}:/music
+      # Optional: additional read-only library (add it in Files -> Music libraries)
+      # - /path/to/your/readonly_music:/medias/ReadOnly:ro
+      # Optional: drop-in import folder
+      # - /path/to/your/import:/import
 ```
 
 ```bash
 docker compose up -d
 ```
 
-The UI is available at `http://your-server:8000`. On first boot (or after rebuilding atlas sheets), an initialization screen streams live container logs and a progress bar before opening the library.
+The UI is available at `http://your-server:1233`. On first boot (or after rebuilding atlas sheets), an initialization screen streams live container logs and a progress bar before opening the library. The automatic startup library scan is **disabled by default** (`SCAN_AT_STARTUP=false`); set `SCAN_AT_STARTUP=true` to run it on boot.
 
 ---
 
@@ -246,6 +254,7 @@ The UI is available at `http://your-server:8000`. On first boot (or after rebuil
 | `SECRET_KEY` | **Yes** | Secret key used to sign tokens | — |
 | `ADMIN_USER` / `ADMIN_PASS` | No | Login credentials | `admin` / `jellytag` |
 | `MUSIC_DIR` | No | Default music path inside the container (configurable in **Files**) | `/music` |
+| `SCAN_AT_STARTUP` | No | Run the full library scan automatically at container startup (`true` / `false`) | `false` |
 | `ACOUSTID_API_KEY` | No | [AcoustID](https://acoustid.org) API key (editable in **Tools**) | `""` |
 | `JELLYFIN_URL` / `JELLYFIN_API_KEY` | No | Jellyfin URL and API key (editable in **Tools**) | `""` |
 | `YTDLP_POT_BASE_URL` | No | Internal URL of `bgutil-ytdlp-pot-provider` | `http://ytdlp-pot:4416` |
@@ -254,8 +263,10 @@ The UI is available at `http://your-server:8000`. On first boot (or after rebuil
 
 **Docker Volumes**: `/music` (and any additional music libraries in R/W or `:ro`), `/import` (source folders), `/tmp/jellytag_covers` (atlas cache, thumbnails & `cookies.txt`).
 
-## Read-Only Libraries (`:ro`) & UI Performance
+## Read-Only Libraries (`:ro`), Database Integrity & UI
 
 - **Read-only libraries (`:ro`)**: libraries mounted or flagged as read-only (`readonly` / `:ro`) enforce `HTTP 403` protection on write, tag/cover/lyrics edit, deletion, and targeted import endpoints on the backend while locking editing controls in the UI (tracks, albums, artists, and inline editing).
 - **Active library persistence**: the `?library=<id>` URL query parameter is preserved and restored across navigation and page reloads.
+- **PostgreSQL referential integrity**: `track_fingerprints.track_id` is enforced as `NOT NULL` with a `FOREIGN KEY ... ON DELETE CASCADE` constraint to `tracks(id)`, with automatic orphan fingerprint cleanup on startup and full/library-scoped scans.
+- **English/French i18n coverage**: exact-match translation of the default `"Bibliothèque principale"` library name (leaving custom names untouched), opt-in translation of dynamic badges and empty states inside media lists (`data-i18n-ui`), and updated PWA cache invalidation.
 - **Faster modals & local icons**: Lucide is served locally (`lucide.min.js`) instead of relying on a blocking third-party CDN, icon rendering is scoped to target containers, and secondary tasks (`NFO`, lyrics, DOM observer) are deferred after modal display.
