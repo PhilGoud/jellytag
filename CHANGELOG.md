@@ -8,6 +8,7 @@
 - **Visual alert in the UI**: added a red notification dot on the **Tools** tab (desktop & mobile) when `cookies.txt` is expired, revoked, or invalid, highlighted the Cookies card with an **Expired / Revoked** badge, and added FR/EN i18n strings.
 - **Library selector in Deduplication**: added per-library filtering (`library_id` on `/api/duplicates`) alongside the text/regex filter, automatically disabling *Across 2 libraries* when a specific library is selected.
 - **Audio fingerprints (Chromaprint) mode re-enabled**: restored the `fingerprint` target option in the Deduplication UI now that acoustic matching runs in ~1 second.
+- **Complete EN i18n coverage & benchmark suite**: added 41 missing English UI/toast translations and `benchmark.sh` for performance regression & i18n checks.
 
 ### Performance
 - **Major deduplication speedups**:
