@@ -46,3 +46,4 @@ node_modules/
 .DS_Store
 Thumbs.db
 /docker-compose.yml
+.benchmark-baseline.json
