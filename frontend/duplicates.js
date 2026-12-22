@@ -346,6 +346,11 @@ function getActiveDedupCriteriaBadges() {
     const modeEl = document.getElementById("dedup-mode");
     const modeLabel = modeEl?.selectedOptions?.[0]?.textContent?.trim();
     if (modeLabel) badges.push(`Cible : ${modeLabel}`);
+    const libEl = document.getElementById("dedup-library-select");
+    if (libEl && libEl.value) {
+        const libLabel = libEl.selectedOptions?.[0]?.textContent?.trim();
+        if (libLabel) badges.push(`Bibliothèque : ${libLabel}`);
+    }
     const thresh = document.getElementById("dedup-threshold")?.value;
     if (thresh !== undefined && thresh !== "") badges.push(`Similarité ≥ ${thresh}%`);
     const q = (document.getElementById("dedup-search")?.value || "").trim();
@@ -356,7 +361,8 @@ function getActiveDedupCriteriaBadges() {
         const sLabel = sortEl?.selectedOptions?.[0]?.textContent?.trim();
         if (sLabel) badges.push(`Tri : ${sLabel}`);
     }
-    if (document.getElementById("dedup-allow-cross-lib")?.checked) badges.push("Entre 2 bibliothèques");
+    const crossCb = document.getElementById("dedup-allow-cross-lib");
+    if (crossCb && !crossCb.disabled && crossCb.checked) badges.push("Entre 2 bibliothèques");
     if (document.getElementById("dedup-show-ignored")?.checked) badges.push("Inclut les ignorés");
     return badges;
 }
@@ -462,12 +468,12 @@ function dedupSingleToast(fn, ...args) {
     if (typeof fn === "function") return fn(...args);
 }
 
-function syncDedupCrossLibVisibility(libCount) {
+function _syncDedupCrossLibControlState(libCount) {
     const wrap = document.getElementById("dedup-cross-lib-wrap");
     const cb = document.getElementById("dedup-allow-cross-lib");
-    const count = typeof libCount === "number"
-        ? libCount
-        : (Array.isArray(window.MUSIC_LIBRARIES_CACHE) ? window.MUSIC_LIBRARIES_CACHE.length : 0);
+    const sel = document.getElementById("dedup-library-select");
+    const libs = Array.isArray(window.MUSIC_LIBRARIES_CACHE) ? window.MUSIC_LIBRARIES_CACHE : [];
+    const count = typeof libCount === "number" ? libCount : libs.length;
     if (!wrap) return;
     if (count > 1) {
         wrap.classList.remove("hidden");
@@ -475,8 +481,65 @@ function syncDedupCrossLibVisibility(libCount) {
     } else {
         wrap.classList.add("hidden");
         wrap.classList.remove("flex");
-        if (cb) cb.checked = false;
     }
+    const lockedByLib = Boolean(sel && sel.value);
+    if (cb) {
+        cb.disabled = lockedByLib || count <= 1;
+        if (lockedByLib || count <= 1) cb.checked = false;
+    }
+    wrap.classList.toggle("opacity-50", lockedByLib);
+    wrap.classList.toggle("cursor-not-allowed", lockedByLib);
+    wrap.classList.toggle("cursor-pointer", !lockedByLib);
+    wrap.title = lockedByLib ? "Désactivé lorsqu'une bibliothèque spécifique est sélectionnée" : "";
+}
+
+function syncDedupLibrarySelectOptions(libs) {
+    const wrap = document.getElementById("dedup-library-wrap");
+    const searchWrap = document.getElementById("dedup-search-wrap");
+    const sel = document.getElementById("dedup-library-select");
+    if (!wrap || !sel) return;
+    const list = Array.isArray(libs)
+        ? libs
+        : (Array.isArray(window.MUSIC_LIBRARIES_CACHE) ? window.MUSIC_LIBRARIES_CACHE : []);
+    const prevVal = sel.value;
+    if (list.length <= 1) {
+        wrap.classList.add("hidden");
+        sel.value = "";
+        if (searchWrap) {
+            searchWrap.classList.remove("sm:col-span-7");
+            searchWrap.classList.add("sm:col-span-12");
+        }
+        return;
+    }
+    wrap.classList.remove("hidden");
+    if (searchWrap) {
+        searchWrap.classList.remove("sm:col-span-12");
+        searchWrap.classList.add("sm:col-span-7");
+    }
+    const opts = [`<option value="">Toutes les bibliothèques</option>`];
+    for (const l of list) {
+        if (!l || l.id === undefined || l.id === null) continue;
+        const suffix = (l.readonly || l.is_readonly) ? " (ReadOnly)" : (l.is_fixed ? " (Fixe)" : "");
+        opts.push(`<option value="${escapeHtml(String(l.id))}">${escapeHtml(String(l.name || l.path || l.id))}${escapeHtml(suffix)}</option>`);
+    }
+    sel.innerHTML = opts.join("");
+    if (prevVal && [...sel.options].some(o => o.value === prevVal)) {
+        sel.value = prevVal;
+    }
+}
+window.syncDedupLibrarySelectOptions = syncDedupLibrarySelectOptions;
+
+function onDedupLibraryChange() {
+    _syncDedupCrossLibControlState();
+    onDedupModeChange();
+}
+window.onDedupLibraryChange = onDedupLibraryChange;
+
+function syncDedupCrossLibVisibility(libCount) {
+    const libs = Array.isArray(window.MUSIC_LIBRARIES_CACHE) ? window.MUSIC_LIBRARIES_CACHE : [];
+    const count = typeof libCount === "number" ? libCount : libs.length;
+    syncDedupLibrarySelectOptions(libs);
+    _syncDedupCrossLibControlState(count);
 }
 window.syncDedupCrossLibVisibility = syncDedupCrossLibVisibility;
 
@@ -530,11 +593,13 @@ async function runDeduplication() {
     const mode = document.getElementById("dedup-mode").value;
     const threshold = document.getElementById("dedup-threshold").value;
     const q = (document.getElementById("dedup-search")?.value || "").trim();
-    const allowCross = Boolean(document.getElementById("dedup-allow-cross-lib")?.checked);
+    const libId = (document.getElementById("dedup-library-select")?.value || "").trim();
+    const allowCross = !libId && Boolean(document.getElementById("dedup-allow-cross-lib")?.checked);
 
     setButtonLoading("btn-run-dedup", true, "Analyse...");
     try {
-        const res = await apiFetch(`/api/duplicates?mode=${encodeURIComponent(mode)}&threshold=${encodeURIComponent(threshold)}&q=${encodeURIComponent(q)}&allow_cross_library=${allowCross}`);
+        const libParam = libId ? `&library_id=${encodeURIComponent(libId)}` : "";
+        const res = await apiFetch(`/api/duplicates?mode=${encodeURIComponent(mode)}&threshold=${encodeURIComponent(threshold)}&q=${encodeURIComponent(q)}&allow_cross_library=${allowCross}${libParam}`);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         DUPLICATE_ALL_MATCHES = await res.json();
         DUPLICATE_MODE = mode;

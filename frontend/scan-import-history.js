@@ -955,9 +955,17 @@ async function pollStatusOnce() {
             }
         }
 
+        const prevCkInvalid = Boolean(window.YTDLP_COOKIES_INVALID);
+        if (typeof st.ytdlp_cookies_invalid === "boolean") {
+            window.YTDLP_COOKIES_INVALID = st.ytdlp_cookies_invalid;
+            window.YTDLP_COOKIES_REASON = st.ytdlp_cookies_reason || "";
+        }
         if (typeof st.ytdlp_has_cookies === "boolean") {
             YTDLP_HAS_COOKIES = st.ytdlp_has_cookies;
-            updateYtdlpCookiesBadge();
+        }
+        updateYtdlpCookiesBadge();
+        if (Boolean(window.YTDLP_COOKIES_INVALID) !== prevCkInvalid && ACTIVE_TAB === "tools" && typeof loadYtdlpCookiesStatus === "function") {
+            loadYtdlpCookiesStatus(false);
         }
         if (typeof st.acoustid_enabled === "boolean") {
             ACOUSTID_ENABLED = st.acoustid_enabled;

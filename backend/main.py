@@ -177,17 +177,17 @@ def ensure_db_indexes(db: Session):
             n_words int := n_bytes / 4;
             i int := 0;
             diff_bits int := 0;
-            x int;
+            x bigint;
         BEGIN
             IF n_words < 10 THEN
                 RETURN 0.0;
             END IF;
             WHILE i < n_bytes LOOP
                 x := (
-                    ((get_byte(a, i) # get_byte(b, i)) << 24) |
-                    ((get_byte(a, i + 1) # get_byte(b, i + 1)) << 16) |
-                    ((get_byte(a, i + 2) # get_byte(b, i + 2)) << 8) |
-                    (get_byte(a, i + 3) # get_byte(b, i + 3))
+                    ((get_byte(a, i) # get_byte(b, i))::bigint << 24) |
+                    ((get_byte(a, i + 1) # get_byte(b, i + 1))::bigint << 16) |
+                    ((get_byte(a, i + 2) # get_byte(b, i + 2))::bigint << 8) |
+                    (get_byte(a, i + 3) # get_byte(b, i + 3))::bigint
                 );
                 x := x - ((x >> 1) & 1431655765);
                 x := (x & 858993459) + ((x >> 2) & 858993459);

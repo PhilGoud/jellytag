@@ -146,13 +146,28 @@ window.addEventListener("pagehide", () => {
 });
 
 function updateYtdlpCookiesBadge() {
+    const isInvalid = Boolean(window.YTDLP_COOKIES_INVALID);
+    const reason = window.YTDLP_COOKIES_REASON || "Cookies YouTube Music expirés ou invalides";
     const starEl = document.getElementById("ytdlp-cookies-star");
     const btnEl = document.getElementById("btn-search-ytdlp");
     if (starEl) {
         starEl.classList.toggle("hidden", !YTDLP_HAS_COOKIES);
     }
     if (btnEl) {
-        btnEl.title = YTDLP_HAS_COOKIES ? "Fichier cookies.txt détecté" : "";
+        btnEl.title = isInvalid
+            ? "Attention : cookies.txt expiré ou invalide (mode anonyme actif)"
+            : (YTDLP_HAS_COOKIES ? "Fichier cookies.txt détecté" : "");
+    }
+    for (const dotId of ["nav-tools-alert-dot", "m-nav-tools-alert-dot"]) {
+        const dotEl = document.getElementById(dotId);
+        if (dotEl) {
+            dotEl.classList.toggle("hidden", !isInvalid);
+            dotEl.title = isInvalid ? reason : "";
+        }
+    }
+    const cardEl = document.getElementById("ytdlp-cookies-card");
+    if (cardEl) {
+        cardEl.classList.toggle("cookies-card-invalid", isInvalid);
     }
 }
 
@@ -256,6 +271,8 @@ function renderYtdlpCookiesStatus(info) {
     const hasFile = Boolean(info && info.path);
 
     YTDLP_HAS_COOKIES = isValid;
+    window.YTDLP_COOKIES_INVALID = Boolean(hasFile && !isValid);
+    window.YTDLP_COOKIES_REASON = (hasFile && !isValid) ? (info.reason || "Fichier cookies.txt invalide ou expiré.") : "";
     updateYtdlpCookiesBadge();
 
     if (!badgeEl || !detailEl) return;
@@ -287,8 +304,10 @@ function renderYtdlpCookiesStatus(info) {
         }
         if (delBtn) delBtn.classList.remove("hidden");
     } else if (hasFile) {
-        badgeEl.className = "px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30";
-        badgeEl.textContent = "Invalide";
+        const rLow = String(info.reason || "").toLowerCase();
+        const isRevokedOrExpired = rLow.includes("expir") || rLow.includes("révoqu") || rLow.includes("revoqu") || rLow.includes("rejet");
+        badgeEl.className = "px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-500/20 text-rose-300 border border-rose-500/40";
+        badgeEl.textContent = isRevokedOrExpired ? "Expiré / Révoqué" : "Invalide";
         detailEl.textContent = info.reason || "Fichier cookies.txt invalide ou expiré.";
         detailEl.title = detailEl.textContent;
         detailEl.className = "text-[11px] text-rose-300/90 whitespace-normal break-words leading-relaxed mt-0.5";

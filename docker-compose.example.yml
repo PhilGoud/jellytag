@@ -18,6 +18,7 @@ services:
 
   ytdlp-pot:
     image: brainicism/bgutil-ytdlp-pot-provider:latest
+    pull_policy: always
     container_name: jellytag_pot
     mem_limit: 256m
     restart: unless-stopped
@@ -46,6 +47,7 @@ services:
       JELLYFIN_URL: ${JELLYFIN_URL:-}
       JELLYFIN_API_KEY: ${JELLYFIN_API_KEY:-}
       YTDLP_POT_BASE_URL: http://ytdlp-pot:4416
+      YTDLP_AUTO_UPDATE: ${YTDLP_AUTO_UPDATE:-true}
       SCAN_AT_STARTUP: ${SCAN_AT_STARTUP:-false}
     volumes:
       - ${APPDATA_HOST_PATH:-./data}/cache:/tmp/jellytag_covers

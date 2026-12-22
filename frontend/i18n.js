@@ -3,6 +3,12 @@
     const STORAGE_KEY = "jellytag_lang";
 
     const FR_TO_EN = {
+        "Expiré / Révoqué": "Expired / Revoked",
+        "Cookies YouTube Music expirés ou invalides": "YouTube Music cookies expired or invalid",
+        "Attention : cookies.txt expiré ou invalide (mode anonyme actif)": "Warning: cookies.txt expired or invalid (anonymous mode active)",
+        "Session YouTube Music expirée ou révoquée par YouTube (ré-exporte cookies.txt en navigation privée).": "YouTube Music session expired or revoked by YouTube (re-export cookies.txt in a private window).",
+        "Session YouTube Music expirée ou révoquée (ré-exporte cookies.txt depuis /robots.txt en privé).": "YouTube Music session expired or revoked (re-export cookies.txt from /robots.txt in a private window).",
+        "Flux YouTube Music bloqué (HTTP 403) — vérifie ytdlp-pot ou ré-exporte cookies.txt en navigation privée.": "YouTube Music stream blocked (HTTP 403) — check ytdlp-pot or re-export cookies.txt in a private window.",
         "Actif (env)": "Active (env)",
         "Connexion Jellyfin valide": "Valid Jellyfin connection",
         "Impossible de tester la connexion Jellyfin.": "Unable to test Jellyfin connection.",

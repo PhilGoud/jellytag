@@ -1,5 +1,9 @@
+import math
 import os
+import re
+from collections import defaultdict
 import struct
+from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy import text
@@ -9,6 +13,76 @@ from .. import state as app_state
 
 router = APIRouter(prefix="/api/duplicates", tags=["duplicates"])
 
+
+
+def _pg_trigrams(s: str) -> frozenset[str]:
+    if not s:
+        return frozenset()
+    out = set()
+    for w in s.split():
+        p = f"  {w} "
+        for i in range(len(p) - 2):
+            out.add(p[i:i + 3])
+    return frozenset(out)
+
+
+def _trgm_sim(a: frozenset[str], b: frozenset[str]) -> float:
+    if not a or not b:
+        return 0.0
+    inter = len(a & b)
+    if inter == 0:
+        return 0.0
+    return inter / (len(a) + len(b) - inter)
+
+
+def _find_trgm_pairs(trgms: list[frozenset[str]], min_sim: float) -> list[tuple[int, int, float]]:
+    """Recherche exacte de toutes les paires (i < j) avec similarité trigramme >= min_sim via prefix filtering."""
+    n = len(trgms)
+    if n < 2:
+        return []
+    freq: dict[str, int] = defaultdict(int)
+    for tg in trgms:
+        for t in tg:
+            freq[t] += 1
+
+    inv: dict[str, list[int]] = defaultdict(list)
+    ordered = [sorted(tg, key=lambda t: freq[t]) for tg in trgms]
+    for idx, seq in enumerate(ordered):
+        L = len(seq)
+        if L == 0:
+            continue
+        pref_len = L - math.ceil(min_sim * L) + 1
+        if pref_len < 1:
+            pref_len = 1
+        for t in seq[:pref_len]:
+            inv[t].append(idx)
+
+    pairs: list[tuple[int, int, float]] = []
+    seen_for_i: set[int] = set()
+    for i, seq in enumerate(ordered):
+        tg_i = trgms[i]
+        Li = len(tg_i)
+        if Li == 0:
+            continue
+        pref_len = Li - math.ceil(min_sim * Li) + 1
+        if pref_len < 1:
+            pref_len = 1
+        min_L = math.ceil(min_sim * Li)
+        max_L = int(Li / min_sim) if min_sim > 0 else 10**9
+        seen_for_i.clear()
+        for t in seq[:pref_len]:
+            for j in inv[t]:
+                if j <= i or j in seen_for_i:
+                    continue
+                seen_for_i.add(j)
+                tg_j = trgms[j]
+                Lj = len(tg_j)
+                if Lj < min_L or Lj > max_L:
+                    continue
+                sim = _trgm_sim(tg_i, tg_j)
+                if sim >= min_sim:
+                    pairs.append((i, j, sim))
+    return pairs
 
 def encode_fp_bytes(raw_fp: list[int]) -> bytes:
     """Sérialise jusqu'à 180 entiers 32 bits en binaire compact (720 octets) pour comparaison SQL."""
@@ -48,11 +122,13 @@ def detect_duplicates(
     mode: str = "tracks",
     threshold: int = 90,
     allow_cross_library: bool = False,
+    library_id: Optional[int] = None,
     q: str = "",
     user: str = Depends(app_state.verify_token),
     db: Session = Depends(database.get_db),
 ):
     ratio_thresh = max(50, min(100, threshold)) / 100.0
+    lib_filter_id = int(library_id) if library_id is not None else None
 
 
     def _is_cross_library_pair(r) -> bool:
@@ -113,119 +189,173 @@ def detect_duplicates(
 
     if mode == "tracks":
         title_prefilter = max(0.70, ratio_thresh - 0.10)
-        db.execute(text("SELECT set_config('pg_trgm.similarity_threshold', :t, true)"), {"t": str(title_prefilter)})
-
-        rows = db.execute(text("""
-            WITH cand_pairs AS (
-                SELECT
-                    t1.id AS id_a,
-                    t2.id AS id_b,
-                    similarity(t1.norm_title, t2.norm_title) AS sim_t,
-                    CASE
-                        WHEN t1.norm_artist = '' OR t2.norm_artist = '' THEN 0.75
-                        ELSE similarity(t1.norm_artist, t2.norm_artist)
-                    END AS sim_a,
-                    CASE
-                        WHEN t1.duration > 0 AND t2.duration > 0 AND abs(t1.duration - t2.duration) <= 3.0 THEN 0.04
-                        WHEN t1.duration > 0 AND t2.duration > 0 AND abs(t1.duration - t2.duration) > 25.0 THEN -0.08
-                        ELSE 0.0
-                    END AS dur_adj
-                FROM tracks t1
-                JOIN tracks t2
-                  ON t1.id < t2.id
-                 AND t1.norm_title % t2.norm_title
-                WHERE length(t1.norm_title) >= 2
-                  AND length(t2.norm_title) >= 2
-                  AND trim(regexp_replace(lower(unaccent(coalesce(t1.subtitle, ''))), '[^a-z0-9]+', ' ', 'g')) = trim(regexp_replace(lower(unaccent(coalesce(t2.subtitle, ''))), '[^a-z0-9]+', ' ', 'g'))
-            ),
-            top_pairs AS (
-                SELECT
-                    id_a,
-                    id_b,
-                    least(1.0, greatest(0.0, sim_t * 0.60 + sim_a * 0.40 + dur_adj)) AS final_sim
-                FROM cand_pairs
-                WHERE sim_t >= :min_title_sim
-                  AND sim_a >= 0.65
-                  AND least(1.0, greatest(0.0, sim_t * 0.60 + sim_a * 0.40 + dur_adj)) >= :thresh
-                ORDER BY final_sim DESC, id_a ASC
-                LIMIT 500
-            )
+        base_rows = db.execute(text("""
             SELECT
-                round((p.final_sim * 100)::numeric, 1) AS sim,
-                t1.id AS id_a, t1.library_id AS lib_a, t1.artist AS artist_a, t1.title AS title_a, t1.subtitle AS subtitle_a, t1.album AS album_a,
-                t1.track_number AS track_a, t1.year AS year_a, t1.bitrate AS bitrate_a, t1.duration AS dur_a,
-                t1.has_cover AS cover_a, t1.cover_dimensions AS cdim_a, t1.has_nfo AS nfo_a,
-                t1.filepath AS path_a, t1.filename AS file_a, t1.file_size AS size_a,
-                t2.id AS id_b, t2.library_id AS lib_b, t2.artist AS artist_b, t2.title AS title_b, t2.subtitle AS subtitle_b, t2.album AS album_b,
-                t2.track_number AS track_b, t2.year AS year_b, t2.bitrate AS bitrate_b, t2.duration AS dur_b,
-                t2.has_cover AS cover_b, t2.cover_dimensions AS cdim_b, t2.has_nfo AS nfo_b,
-                t2.filepath AS path_b, t2.filename AS file_b, t2.file_size AS size_b
-            FROM top_pairs p
-            JOIN tracks t1 ON t1.id = p.id_a
-            JOIN tracks t2 ON t2.id = p.id_b
-            ORDER BY p.final_sim DESC, p.id_a ASC;
-        """), {"thresh": ratio_thresh, "min_title_sim": title_prefilter}).mappings().all()
+                id, library_id, norm_title, norm_artist, coalesce(duration, 0.0) AS duration,
+                trim(regexp_replace(lower(unaccent(coalesce(subtitle, ''))), '[^a-z0-9]+', ' ', 'g')) AS sub_norm
+            FROM tracks
+            WHERE length(norm_title) >= 2
+              AND (CAST(:lib_id AS INTEGER) IS NULL OR library_id = CAST(:lib_id AS INTEGER))
+            ORDER BY id ASC
+        """), {"lib_id": lib_filter_id}).mappings().all()
+
+        if len(base_rows) < 2:
+            return []
+
+        title_trgms = [_pg_trigrams(r["norm_title"] or "") for r in base_rows]
+        artist_trgms_cache: dict[int, frozenset[str]] = {}
+        cand_pairs = _find_trgm_pairs(title_trgms, title_prefilter)
+
+        scored: list[tuple[float, int, int]] = []
+        for i, j, sim_t in cand_pairs:
+            r1 = base_rows[i]
+            r2 = base_rows[j]
+            if r1["sub_norm"] != r2["sub_norm"]:
+                continue
+            if not allow_cross_library and r1["library_id"] is not None and r2["library_id"] is not None and r1["library_id"] != r2["library_id"]:
+                continue
+            na1 = r1["norm_artist"] or ""
+            na2 = r2["norm_artist"] or ""
+            if not na1 or not na2:
+                sim_a = 0.75
+            else:
+                ta1 = artist_trgms_cache.get(i)
+                if ta1 is None:
+                    ta1 = _pg_trigrams(na1)
+                    artist_trgms_cache[i] = ta1
+                ta2 = artist_trgms_cache.get(j)
+                if ta2 is None:
+                    ta2 = _pg_trigrams(na2)
+                    artist_trgms_cache[j] = ta2
+                sim_a = _trgm_sim(ta1, ta2)
+            if sim_a < 0.65:
+                continue
+            d1 = float(r1["duration"] or 0.0)
+            d2 = float(r2["duration"] or 0.0)
+            if d1 > 0 and d2 > 0 and abs(d1 - d2) <= 3.0:
+                dur_adj = 0.04
+            elif d1 > 0 and d2 > 0 and abs(d1 - d2) > 25.0:
+                dur_adj = -0.08
+            else:
+                dur_adj = 0.0
+            final_sim = min(1.0, max(0.0, sim_t * 0.60 + sim_a * 0.40 + dur_adj))
+            if final_sim >= ratio_thresh:
+                scored.append((final_sim, int(r1["id"]), int(r2["id"])))
+
+        if not scored:
+            return []
+
+        scored.sort(key=lambda x: (-x[0], x[1]))
+        scored = scored[:500]
+        needed_ids = list({tid for _, a, b in scored for tid in (a, b)})
+        detail_rows = db.execute(text("""
+            SELECT
+                id, library_id, artist, title, subtitle, album,
+                track_number, year, bitrate, duration,
+                has_cover, cover_dimensions, has_nfo,
+                filepath, filename, file_size
+            FROM tracks
+            WHERE id = ANY(:ids)
+        """), {"ids": needed_ids}).mappings().all()
+        by_id = {int(r["id"]): r for r in detail_rows}
+
+        def _track_obj(r) -> dict:
+            fpath = r["filepath"] or ""
+            fsize = int(r["file_size"] or 0)
+            if fsize <= 0 and fpath and os.path.exists(fpath):
+                try:
+                    fsize = os.path.getsize(fpath)
+                except OSError:
+                    fsize = 0
+            ext = fpath.rsplit(".", 1)[-1].upper() if fpath and "." in fpath else ""
+            return {
+                "id": r["id"],
+                "title": r["title"] or "",
+                "subtitle": r["subtitle"] or "",
+                "artist": r["artist"] or "",
+                "album": r["album"] or "",
+                "track_number": r["track_number"] or "",
+                "year": r["year"] or "",
+                "bitrate": r["bitrate"] or 0,
+                "duration": r["duration"] or 0.0,
+                "library_id": r["library_id"],
+                "has_cover": bool(r["has_cover"]),
+                "cover_dimensions": r["cover_dimensions"] or "",
+                "has_nfo": bool(r["has_nfo"]),
+                "filepath": fpath,
+                "filename": r["filename"] or "",
+                "filesize": fsize,
+                "ext": ext,
+            }
 
         results = []
-        for r in rows:
-            pk = make_pair_key(r["path_a"] or str(r["id_a"]), r["path_b"] or str(r["id_b"]))
+        for final_sim, id_a, id_b in scored:
+            ra = by_id.get(id_a)
+            rb = by_id.get(id_b)
+            if not ra or not rb:
+                continue
+            pk = make_pair_key(ra["filepath"] or str(id_a), rb["filepath"] or str(id_b))
             results.append({
-                "similarity": float(r["sim"]),
+                "similarity": round(final_sim * 100.0, 1),
                 "pair_key": pk,
                 "ignored": pk in ignored_keys,
-                "item_a": build_track_detail("a", r),
-                "item_b": build_track_detail("b", r),
+                "item_a": _track_obj(ra),
+                "item_b": _track_obj(rb),
             })
         return results
 
     elif mode == "albums":
         album_prefilter = max(0.72, ratio_thresh - 0.12)
-        db.execute(text("SELECT set_config('pg_trgm.similarity_threshold', :t, true)"), {"t": str(album_prefilter)})
-
-        rows = db.execute(text("""
-            WITH base_albums AS (
-                SELECT
-                    min(id) AS rep_id,
-                    coalesce(nullif(trim(album_artist), ''), nullif(trim(artist), ''), 'Inconnu') AS artist,
-                    trim(album) AS album,
-                    coalesce(nullif(cover_hash, ''), 'none') AS cover_hash,
-                    count(*) AS track_count,
-                    max(norm_album) AS n_album,
-                    array_remove(array_agg(DISTINCT library_id), NULL) AS libs,
-                    normalize_match_text(coalesce(nullif(trim(album_artist), ''), nullif(trim(artist), ''), 'Inconnu'), 'artist') AS n_artist
-                FROM tracks
-                WHERE length(norm_album) >= 2
-                  AND lower(trim(album)) NOT IN ('album inconnu', 'inconnu', 'unknown', '<unknown>', 'tout', 'ytm-likes')
-                GROUP BY 2, 3, 4
-            ),
-            scored_albums AS (
-                SELECT
-                    a1, a2,
-                    similarity(a1.n_album, a2.n_album) AS sim_alb,
-                    CASE
-                        WHEN a1.n_artist = '' OR a2.n_artist = ''
-                             OR lower(a1.artist) IN ('inconnu', 'various artists', 'multi-artistes')
-                             OR lower(a2.artist) IN ('inconnu', 'various artists', 'multi-artistes')
-                        THEN 0.85
-                        ELSE similarity(a1.n_artist, a2.n_artist)
-                    END AS sim_art
-                FROM base_albums a1
-                JOIN base_albums a2
-                  ON a1.rep_id < a2.rep_id
-                 AND a1.n_album % a2.n_album
-                WHERE coalesce(substring(a1.n_album from 'vol(\\d+)'), '') = coalesce(substring(a2.n_album from 'vol(\\d+)'), '')
-            )
+        base_albums = db.execute(text("""
             SELECT
-                round(((sim_alb * 0.65 + sim_art * 0.35) * 100)::numeric, 1) AS sim,
-                (a1).rep_id AS id_a, (a1).artist AS artist_a, (a1).album AS album_a, (a1).cover_hash AS chash_a, (a1).track_count AS count_a, (a1).libs AS libs_a,
-                (a2).rep_id AS id_b, (a2).artist AS artist_b, (a2).album AS album_b, (a2).cover_hash AS chash_b, (a2).track_count AS count_b, (a2).libs AS libs_b
-            FROM scored_albums
-            WHERE sim_alb >= :min_alb_sim
-              AND sim_art >= 0.55
-              AND (sim_alb * 0.65 + sim_art * 0.35) >= :thresh
-            ORDER BY sim DESC
-            LIMIT 400;
-        """), {"thresh": ratio_thresh, "min_alb_sim": album_prefilter}).mappings().all()
+                min(id) AS rep_id,
+                coalesce(nullif(trim(album_artist), ''), nullif(trim(artist), ''), 'Inconnu') AS artist,
+                trim(album) AS album,
+                coalesce(nullif(cover_hash, ''), 'none') AS cover_hash,
+                count(*) AS track_count,
+                max(norm_album) AS n_album,
+                array_remove(array_agg(DISTINCT library_id), NULL) AS libs,
+                normalize_match_text(coalesce(nullif(trim(album_artist), ''), nullif(trim(artist), ''), 'Inconnu'), 'artist') AS n_artist
+            FROM tracks
+            WHERE length(norm_album) >= 2
+              AND (CAST(:lib_id AS INTEGER) IS NULL OR library_id = CAST(:lib_id AS INTEGER))
+              AND lower(trim(album)) NOT IN ('album inconnu', 'inconnu', 'unknown', '<unknown>', 'tout', 'ytm-likes')
+            GROUP BY 2, 3, 4
+            ORDER BY rep_id ASC
+        """), {"lib_id": lib_filter_id}).mappings().all()
+
+        alb_trgms = [_pg_trigrams(r["n_album"] or "") for r in base_albums]
+        art_trgms = [_pg_trigrams(r["n_artist"] or "") for r in base_albums]
+        vol_rx = re.compile(r"vol(\d+)")
+        vols = [((m := vol_rx.search(r["n_album"] or "")) and m.group(1)) or "" for r in base_albums]
+        generic_arts = {"inconnu", "various artists", "multi-artistes"}
+
+        rows = []
+        for i, j, sim_alb in _find_trgm_pairs(alb_trgms, album_prefilter):
+            if vols[i] != vols[j]:
+                continue
+            a1 = base_albums[i]
+            a2 = base_albums[j]
+            if not allow_cross_library:
+                sa = {int(x) for x in (a1["libs"] or []) if x is not None}
+                sb = {int(x) for x in (a2["libs"] or []) if x is not None}
+                if sa and sb and not (sa & sb):
+                    continue
+            if not (a1["n_artist"] or "") or not (a2["n_artist"] or "") or a1["artist"].lower() in generic_arts or a2["artist"].lower() in generic_arts:
+                sim_art = 0.85
+            else:
+                sim_art = _trgm_sim(art_trgms[i], art_trgms[j])
+            if sim_art < 0.55:
+                continue
+            sim = sim_alb * 0.65 + sim_art * 0.35
+            if sim >= ratio_thresh:
+                rows.append({
+                    "sim": round(sim * 100.0, 1),
+                    "id_a": a1["rep_id"], "artist_a": a1["artist"], "album_a": a1["album"], "chash_a": a1["cover_hash"], "count_a": a1["track_count"], "libs_a": a1["libs"],
+                    "id_b": a2["rep_id"], "artist_b": a2["artist"], "album_b": a2["album"], "chash_b": a2["cover_hash"], "count_b": a2["track_count"], "libs_b": a2["libs"],
+                })
+        rows.sort(key=lambda r: -r["sim"])
+        rows = rows[:400]
 
         if not rows:
             return []
@@ -242,17 +372,15 @@ def detect_duplicates(
             needed_artists.add(r["artist_b"])
 
         tracks_by_group: dict[tuple[str, str, str], list] = {k: [] for k in needed_keys}
-        candidate_tracks = (
-            db.query(models.TrackCache)
-            .filter(
-                text("""
-                    trim(coalesce(album, '')) = ANY(:albs)
-                    AND coalesce(nullif(trim(album_artist), ''), nullif(trim(artist), ''), 'Inconnu') = ANY(:arts)
-                """)
-            )
-            .params(albs=list(needed_albums), arts=list(needed_artists))
-            .all()
-        )
+        alb_q = db.query(models.TrackCache).filter(
+            text("""
+                trim(coalesce(album, '')) = ANY(:albs)
+                AND coalesce(nullif(trim(album_artist), ''), nullif(trim(artist), ''), 'Inconnu') = ANY(:arts)
+            """)
+        ).params(albs=list(needed_albums), arts=list(needed_artists))
+        if lib_filter_id is not None:
+            alb_q = alb_q.filter(models.TrackCache.library_id == lib_filter_id)
+        candidate_tracks = alb_q.all()
         candidate_tracks.sort(key=lambda x: (
             int("".join(ch for ch in str(x.track_number or "").split("/", 1)[0] if ch.isdigit()) or 9999),
             (x.filename or "").lower(),
@@ -320,39 +448,38 @@ def detect_duplicates(
         return results
 
     elif mode == "artists":
-        db.execute(text("SELECT set_config('pg_trgm.similarity_threshold', :t, true)"), {"t": str(ratio_thresh)})
-
-        rows = db.execute(text("""
-            WITH grouped_artists AS (
-                SELECT
-                    min(id) AS rep_id,
-                    trim(artist) AS artist,
-                    count(*) AS track_count,
-                    max(norm_artist) AS n_artist,
-                    array_remove(array_agg(DISTINCT library_id), NULL) AS libs
-                FROM tracks
-                WHERE length(norm_artist) >= 2
-                  AND lower(trim(coalesce(artist, ''))) NOT IN ('', 'inconnu', 'artiste inconnu', 'various artists', 'multi-artistes')
-                GROUP BY 2
-            ),
-            scored AS (
-                SELECT
-                    a1, a2,
-                    similarity(a1.n_artist, a2.n_artist) AS sim
-                FROM grouped_artists a1
-                JOIN grouped_artists a2
-                  ON a1.rep_id < a2.rep_id
-                 AND a1.n_artist % a2.n_artist
-            )
+        grouped_artists = db.execute(text("""
             SELECT
-                round((sim * 100)::numeric, 1) AS sim,
-                (a1).rep_id AS id_a, (a1).artist AS artist_a, (a1).track_count AS count_a, (a1).libs AS libs_a,
-                (a2).rep_id AS id_b, (a2).artist AS artist_b, (a2).track_count AS count_b, (a2).libs AS libs_b
-            FROM scored
-            WHERE sim >= :thresh
-            ORDER BY sim DESC
-            LIMIT 500;
-        """), {"thresh": ratio_thresh}).mappings().all()
+                min(id) AS rep_id,
+                trim(artist) AS artist,
+                count(*) AS track_count,
+                max(norm_artist) AS n_artist,
+                array_remove(array_agg(DISTINCT library_id), NULL) AS libs
+            FROM tracks
+            WHERE length(norm_artist) >= 2
+              AND (CAST(:lib_id AS INTEGER) IS NULL OR library_id = CAST(:lib_id AS INTEGER))
+              AND lower(trim(coalesce(artist, ''))) NOT IN ('', 'inconnu', 'artiste inconnu', 'various artists', 'multi-artistes')
+            GROUP BY 2
+            ORDER BY rep_id ASC
+        """), {"lib_id": lib_filter_id}).mappings().all()
+
+        art_trgms = [_pg_trigrams(r["n_artist"] or "") for r in grouped_artists]
+        rows = []
+        for i, j, sim in _find_trgm_pairs(art_trgms, ratio_thresh):
+            a1 = grouped_artists[i]
+            a2 = grouped_artists[j]
+            if not allow_cross_library:
+                sa = {int(x) for x in (a1["libs"] or []) if x is not None}
+                sb = {int(x) for x in (a2["libs"] or []) if x is not None}
+                if sa and sb and not (sa & sb):
+                    continue
+            rows.append({
+                "sim": round(sim * 100.0, 1),
+                "id_a": a1["rep_id"], "artist_a": a1["artist"], "count_a": a1["track_count"], "libs_a": a1["libs"],
+                "id_b": a2["rep_id"], "artist_b": a2["artist"], "count_b": a2["track_count"], "libs_b": a2["libs"],
+            })
+        rows.sort(key=lambda r: -r["sim"])
+        rows = rows[:500]
 
         if not rows:
             return []
@@ -364,12 +491,10 @@ def detect_duplicates(
 
         albums_by_artist: dict[str, dict[str, dict]] = {a: {} for a in needed_artists}
         tracks_by_artist: dict[str, list[dict]] = {a: [] for a in needed_artists}
-        candidate_artist_tracks = (
-            db.query(models.TrackCache)
-            .filter(text("trim(coalesce(artist, '')) = ANY(:arts)"))
-            .params(arts=list(needed_artists))
-            .all()
-        )
+        art_q = db.query(models.TrackCache).filter(text("trim(coalesce(artist, '')) = ANY(:arts)")).params(arts=list(needed_artists))
+        if lib_filter_id is not None:
+            art_q = art_q.filter(models.TrackCache.library_id == lib_filter_id)
+        candidate_artist_tracks = art_q.all()
         candidate_artist_tracks.sort(key=lambda x: (
             (x.album or "").lower(),
             int("".join(ch for ch in str(x.track_number or "").split("/", 1)[0] if ch.isdigit()) or 9999),
@@ -440,62 +565,143 @@ def detect_duplicates(
         return results
 
     elif mode == "fingerprint":
-        backfill_missing_fp_tokens(db)
+        missing_fp = db.execute(text(
+            "SELECT 1 FROM track_fingerprints WHERE raw_fingerprint <> '' AND (fp_tokens IS NULL OR fp_bytes IS NULL) LIMIT 1"
+        )).first()
+        if missing_fp:
+            backfill_missing_fp_tokens(db)
 
-        matched_rows = db.execute(text("""
-            WITH lsh_candidates AS (
-                SELECT
-                    f1.track_id AS tid_a,
-                    f2.track_id AS tid_b,
-                    chromaprint_similarity(f1.fp_bytes, f2.fp_bytes) AS sim_ratio
-                FROM track_fingerprints f1
-                JOIN track_fingerprints f2
-                  ON f1.track_id < f2.track_id
-                 AND f2.duration BETWEEN (f1.duration - 3.0) AND (f1.duration + 3.0)
-                 AND f1.fp_tokens && f2.fp_tokens
-                 AND (
-                     SELECT count(*)
-                     FROM unnest(f1.fp_tokens) x
-                     WHERE x = ANY(f2.fp_tokens)
-                 ) >= 2
-                WHERE f1.fp_bytes IS NOT NULL
-                  AND f2.fp_bytes IS NOT NULL
-            ),
-            matched_ids AS (
-                SELECT tid_a, tid_b, sim_ratio
-                FROM lsh_candidates
-                WHERE sim_ratio >= :thresh
-                ORDER BY sim_ratio DESC
-                LIMIT 500
-            )
+        fp_rows = db.execute(text("""
             SELECT
-                round((m.sim_ratio * 100)::numeric, 1) AS sim,
-                t1.id AS id_a, t1.library_id AS lib_a, t1.artist AS artist_a, t1.title AS title_a, t1.subtitle AS subtitle_a, t1.album AS album_a,
-                t1.track_number AS track_a, t1.year AS year_a, t1.bitrate AS bitrate_a, t1.duration AS dur_a,
-                t1.has_cover AS cover_a, t1.cover_dimensions AS cdim_a, t1.has_nfo AS nfo_a,
-                t1.filepath AS path_a, t1.filename AS file_a, t1.file_size AS size_a,
-                t2.id AS id_b, t2.library_id AS lib_b, t2.artist AS artist_b, t2.title AS title_b, t2.subtitle AS subtitle_b, t2.album AS album_b,
-                t2.track_number AS track_b, t2.year AS year_b, t2.bitrate AS bitrate_b, t2.duration AS dur_b,
-                t2.has_cover AS cover_b, t2.cover_dimensions AS cdim_b, t2.has_nfo AS nfo_b,
-                t2.filepath AS path_b, t2.filename AS file_b, t2.file_size AS size_b
-            FROM matched_ids m
-            JOIN tracks t1 ON t1.id = m.tid_a
-            JOIN tracks t2 ON t2.id = m.tid_b
-            WHERE trim(regexp_replace(lower(unaccent(coalesce(t1.subtitle, ''))), '[^a-z0-9]+', ' ', 'g')) = trim(regexp_replace(lower(unaccent(coalesce(t2.subtitle, ''))), '[^a-z0-9]+', ' ', 'g'))
-            ORDER BY m.sim_ratio DESC;
-        """), {"thresh": ratio_thresh}).mappings().all()
+                f.track_id,
+                coalesce(f.duration, 0.0) AS duration,
+                f.fp_tokens,
+                f.fp_bytes,
+                t.library_id,
+                trim(regexp_replace(lower(unaccent(coalesce(t.subtitle, ''))), '[^a-z0-9]+', ' ', 'g')) AS sub_norm
+            FROM track_fingerprints f
+            JOIN tracks t ON t.id = f.track_id
+            WHERE f.fp_bytes IS NOT NULL
+              AND f.fp_tokens IS NOT NULL
+              AND (CAST(:lib_id AS INTEGER) IS NULL OR t.library_id = CAST(:lib_id AS INTEGER))
+            ORDER BY f.track_id ASC
+        """), {"lib_id": lib_filter_id}).mappings().all()
+
+        if len(fp_rows) < 2:
+            return []
+
+        inv_toks: dict[int, list[int]] = defaultdict(list)
+        for idx, r in enumerate(fp_rows):
+            for tok in (r["fp_tokens"] or ()):
+                inv_toks[tok].append(idx)
+
+        scored: list[tuple[float, int, int]] = []
+        fp_int_cache: dict[int, tuple[int, int]] = {}
+
+        def _get_fp_int(idx: int) -> tuple[int, int]:
+            val = fp_int_cache.get(idx)
+            if val is not None:
+                return val
+            raw_b = bytes(fp_rows[idx]["fp_bytes"])
+            n_words = len(raw_b) // 4
+            val = (n_words, int.from_bytes(raw_b[:n_words * 4], "big") if n_words >= 10 else 0)
+            fp_int_cache[idx] = val
+            return val
+
+        for i, r1 in enumerate(fp_rows):
+            counts: dict[int, int] = defaultdict(int)
+            d1 = float(r1["duration"] or 0.0)
+            sub1 = r1["sub_norm"]
+            lib1 = r1["library_id"]
+            for tok in (r1["fp_tokens"] or ()):
+                for j in inv_toks[tok]:
+                    if j <= i:
+                        continue
+                    counts[j] += 1
+            for j, shared in counts.items():
+                if shared < 2:
+                    continue
+                r2 = fp_rows[j]
+                if abs(float(r2["duration"] or 0.0) - d1) > 3.0:
+                    continue
+                if r2["sub_norm"] != sub1:
+                    continue
+                if not allow_cross_library and lib1 is not None and r2["library_id"] is not None and lib1 != r2["library_id"]:
+                    continue
+                w1, b1 = _get_fp_int(i)
+                w2, b2 = _get_fp_int(j)
+                n_words = min(w1, w2)
+                if n_words < 10:
+                    continue
+                if w1 != n_words:
+                    b1 >>= (w1 - n_words) * 32
+                if w2 != n_words:
+                    b2 >>= (w2 - n_words) * 32
+                diff_bits = (b1 ^ b2).bit_count()
+                sim_ratio = max(0.0, 1.0 - (diff_bits / (n_words * 32)))
+                if sim_ratio >= ratio_thresh:
+                    scored.append((sim_ratio, int(r1["track_id"]), int(r2["track_id"])))
+
+        if not scored:
+            return []
+
+        scored.sort(key=lambda x: (-x[0], x[1]))
+        scored = scored[:500]
+        needed_ids = list({tid for _, a, b in scored for tid in (a, b)})
+        detail_rows = db.execute(text("""
+            SELECT
+                id, library_id, artist, title, subtitle, album,
+                track_number, year, bitrate, duration,
+                has_cover, cover_dimensions, has_nfo,
+                filepath, filename, file_size
+            FROM tracks
+            WHERE id = ANY(:ids)
+        """), {"ids": needed_ids}).mappings().all()
+        by_id = {int(r["id"]): r for r in detail_rows}
+
+        def _fp_track_obj(r) -> dict:
+            fpath = r["filepath"] or ""
+            fsize = int(r["file_size"] or 0)
+            if fsize <= 0 and fpath and os.path.exists(fpath):
+                try:
+                    fsize = os.path.getsize(fpath)
+                except OSError:
+                    fsize = 0
+            ext = fpath.rsplit(".", 1)[-1].upper() if fpath and "." in fpath else ""
+            return {
+                "id": r["id"],
+                "title": r["title"] or "",
+                "subtitle": r["subtitle"] or "",
+                "artist": r["artist"] or "",
+                "album": r["album"] or "",
+                "track_number": r["track_number"] or "",
+                "year": r["year"] or "",
+                "bitrate": r["bitrate"] or 0,
+                "duration": r["duration"] or 0.0,
+                "library_id": r["library_id"],
+                "has_cover": bool(r["has_cover"]),
+                "cover_dimensions": r["cover_dimensions"] or "",
+                "has_nfo": bool(r["has_nfo"]),
+                "filepath": fpath,
+                "filename": r["filename"] or "",
+                "filesize": fsize,
+                "ext": ext,
+            }
 
         matches = []
-        for p in matched_rows:
-            pk = make_pair_key(p["path_a"] or str(p["id_a"]), p["path_b"] or str(p["id_b"]))
+        for sim_ratio, id_a, id_b in scored:
+            ra = by_id.get(id_a)
+            rb = by_id.get(id_b)
+            if not ra or not rb:
+                continue
+            pk = make_pair_key(ra["filepath"] or str(id_a), rb["filepath"] or str(id_b))
             matches.append({
-                "similarity": float(p["sim"]),
+                "similarity": round(sim_ratio * 100.0, 1),
                 "pair_key": pk,
                 "ignored": pk in ignored_keys,
-                "item_a": build_track_detail("a", p),
-                "item_b": build_track_detail("b", p),
+                "item_a": _fp_track_obj(ra),
+                "item_b": _fp_track_obj(rb),
             })
-
         return matches
 
     return []
