@@ -2,17 +2,18 @@
 
 ## [10.5.5] - 2026-12-22
 
-### Nouveautés
-- **Mise à jour ordonnée de la chaîne `yt-dlp` au démarrage** : ajout de `docker-entrypoint.sh` (`deno` -> `yt-dlp-ejs` -> `yt-dlp[default]` -> `bgutil-ytdlp-pot-provider`, désactivable via `YTDLP_AUTO_UPDATE=false`) et `pull_policy: always` sur `ytdlp-pot`.
-- **Détection active des cookies YouTube Music expirés ou révoqués** : capture des warnings internes `yt-dlp`, sonde HTTP réelle au-delà de 1 Mo et vérification en arrière-plan au démarrage puis toutes les 30 minutes.
-- **Alerte visuelle dans l'interface** : point rouge sur l'onglet **Outils** (desktop et mobile), encadré d'alerte sur la carte Cookies, badge **Expiré / Révoqué** et traductions FR/EN.
-- **Sélecteur de bibliothèque dans la déduplication** : filtrage dédié par bibliothèque (`library_id` sur `/api/duplicates`) avec désactivation automatique de l'option *Entre 2 bibliothèques* lorsqu'une bibliothèque spécifique est sélectionnée.
+### Added
+- **Ordered `yt-dlp` stack auto-update on startup**: added `docker-entrypoint.sh` to automatically upgrade `deno` -> `yt-dlp-ejs` -> `yt-dlp[default]` -> `bgutil-ytdlp-pot-provider` before Uvicorn starts (can be disabled with `YTDLP_AUTO_UPDATE=false`), and enabled `pull_policy: always` on `ytdlp-pot`.
+- **Active expired/revoked YouTube Music cookies detection**: captures internal `yt-dlp` warnings, performs a real HTTP probe beyond 1 MB, and runs background checks at startup and every 30 minutes.
+- **Visual alert in the UI**: added a red notification dot on the **Tools** tab (desktop & mobile) when `cookies.txt` is expired, revoked, or invalid, highlighted the Cookies card with an **Expired / Revoked** badge, and added FR/EN i18n strings.
+- **Library selector in Deduplication**: added per-library filtering (`library_id` on `/api/duplicates`) alongside the text/regex filter, automatically disabling *Across 2 libraries* when a specific library is selected.
 
-### Performances
-- **Accélération massive de la recherche de doublons** : index inversé trigramme exact avec *prefix filtering* (`tracks`, `albums`, `artists` en ~150-270 ms) et index inversé LSH + `int.bit_count()` pour `fingerprint` (~1,17 s).
+### Performance
+- **Major deduplication speedups**:
+  - **Tracks, Albums & Artists**: replaced `pg_trgm` self-joins with an exact trigram inverted index using prefix filtering (`tracks`: 64.4s -> 267ms, `albums`: 17.3s -> 208ms, `artists`: 8.8s -> 157ms).
+  - **Audio Fingerprints**: switched to an LSH inverted index with native Hamming distance (`int.bit_count()`), running in ~1.17s.
 
-### Corrections
-- **Pré-écoute YouTube Music (`HTTP 502`)** : proxy `/api/ytdlp/stream/{video_id}` passé en requêtes `Range` bornées de 512 Ko avec transfert des cookies de session.
-- **Empreintes Chromaprint** : correction du dépassement `integer out of range` dans `chromaprint_similarity` (`int` -> `bigint`).
-- **PostgreSQL `AmbiguousParameter`** : ajout de casts explicites sur les paramètres optionnels de `/api/duplicates`.
-
+### Fixed
+- **YouTube Music audio preview (`HTTP 502`)**: switched `/api/ytdlp/stream/{video_id}` to bounded 512 KB `Range` requests with session cookie forwarding and automatic fallback.
+- **Chromaprint SQL overflow**: fixed `integer out of range` in `chromaprint_similarity` (`int` -> `bigint`).
+- **PostgreSQL `AmbiguousParameter`**: added explicit type casts on optional parameters in `/api/duplicates`.
