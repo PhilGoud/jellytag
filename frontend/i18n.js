@@ -327,6 +327,7 @@
         "Pistes": "Tracks",
         "Albums": "Albums",
         "Artistes": "Artists",
+        "Empreintes audio (Chromaprint)": "Audio fingerprints (Chromaprint)",
         "Toutes les bibliothèques": "All libraries",
         "Filtrer par bibliothèque musicale": "Filter by music library",
         "Chargement de la bibliothèque...": "Loading library...",

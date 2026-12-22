@@ -390,38 +390,60 @@ def init_defaults():
 
             db = database.SessionLocal()
             try:
-                app_state.set_boot_progress(
-                    percent=12,
-                    phase="Schéma & index PostgreSQL",
-                    detail="Vérification des extensions pg_trgm et index B-Tree...",
-                    log_line="[DB] Checking PostgreSQL tables, columns, and indexes...",
-                )
-                ensure_db_indexes(db)
+                schema_ver = "2026-12-22-v1"
+                schema_row = db.query(models.AppSetting).filter_by(key="db_schema_version").first()
+                if not schema_row or schema_row.value != schema_ver:
+                    app_state.set_boot_progress(
+                        percent=12,
+                        phase="Schéma & index PostgreSQL",
+                        detail="Vérification des extensions pg_trgm et index B-Tree...",
+                        log_line="[DB] Checking PostgreSQL tables, columns, and indexes...",
+                    )
+                    ensure_db_indexes(db)
+                    if schema_row:
+                        schema_row.value = schema_ver
+                    else:
+                        db.add(models.AppSetting(key="db_schema_version", value=schema_ver))
+                    db.commit()
+                else:
+                    app_state.set_boot_progress(
+                        percent=16,
+                        phase="Schéma & index PostgreSQL",
+                        detail="Schéma déjà à jour.",
+                        log_line=f"[DB] Schema up to date ({schema_ver}) — skipped.",
+                    )
+
                 try:
-                    fixed = 0
-                    for vt in db.query(models.TrackCache).filter(models.TrackCache.file_size > 32768).all():
-                        dur_v = float(vt.duration or 0.0)
-                        est = int(round((float(vt.file_size) * 8.0) / (dur_v * 1000.0))) if dur_v > 0 else 0
-                        ext_l = (vt.filepath or "").lower().rsplit(".", 1)[-1] if "." in (vt.filepath or "") else ""
-                        is_ll = ext_l in ("flac", "wav", "alac", "aiff")
-                        if dur_v <= 0 or est < 45 or (not is_ll and est > 1800):
-                            if vt.filepath and os.path.isfile(vt.filepath):
-                                r_dur = audio_core.probe_true_audio_duration(vt.filepath)
-                                if r_dur > 0.5:
-                                    vt.duration = r_dur
-                                    vt.bitrate = max(1, int(round((float(vt.file_size) * 8.0) / (r_dur * 1000.0))))
-                                    fixed += 1
-                        elif int(vt.bitrate or 0) <= 128 and 150 <= est <= 1600 and est > int(vt.bitrate or 0):
-                            vt.bitrate = est
-                            fixed += 1
+                    vbr_row = db.query(models.AppSetting).filter_by(key="vbr_recalibration_v1").first()
+                    if not vbr_row or vbr_row.value != "1":
+                        fixed = 0
+                        for vt in db.query(models.TrackCache).filter(models.TrackCache.file_size > 32768).all():
+                            dur_v = float(vt.duration or 0.0)
+                            est = int(round((float(vt.file_size) * 8.0) / (dur_v * 1000.0))) if dur_v > 0 else 0
+                            ext_l = (vt.filepath or "").lower().rsplit(".", 1)[-1] if "." in (vt.filepath or "") else ""
+                            is_ll = ext_l in ("flac", "wav", "alac", "aiff")
+                            if dur_v <= 0 or est < 45 or (not is_ll and est > 1800):
+                                if vt.filepath and os.path.isfile(vt.filepath):
+                                    r_dur = audio_core.probe_true_audio_duration(vt.filepath)
+                                    if r_dur > 0.5:
+                                        vt.duration = r_dur
+                                        vt.bitrate = max(1, int(round((float(vt.file_size) * 8.0) / (r_dur * 1000.0))))
+                                        fixed += 1
+                            elif int(vt.bitrate or 0) <= 128 and 150 <= est <= 1600 and est > int(vt.bitrate or 0):
+                                vt.bitrate = est
+                                fixed += 1
+                        if vbr_row:
+                            vbr_row.value = "1"
+                        else:
+                            db.add(models.AppSetting(key="vbr_recalibration_v1", value="1"))
+                        if fixed:
+                            print(f"[Audio] {fixed} {'piste VBR recalibrée' if fixed == 1 else 'pistes VBR recalibrées'}.", flush=True)
                     for lt in db.query(models.TrackCache).filter(models.TrackCache.library_id == None).all():
                         if lt.filepath:
                             ml = app_state.resolve_music_library_for_path(lt.filepath)
                             if ml and ml.get("id"):
                                 lt.library_id = int(ml["id"])
                     db.commit()
-                    if fixed:
-                        print(f"[Audio] {fixed} {'piste VBR recalibrée' if fixed == 1 else 'pistes VBR recalibrées'}.", flush=True)
                 except Exception:
                     db.rollback()
 
