@@ -1588,7 +1588,27 @@ def download_audio_to_temp(video_id: str, temp_base_dir: str = "/tmp", cancel_ch
             "postprocessor_hooks": [_postprocessor_hook],
         }
         try:
-            _extract_info_with_fallback(url, dl_opts_fast, download=True, custom_clients=["web_music", "default", "-tv"])
+            try:
+                _extract_info_with_fallback(url, dl_opts_fast, download=True, custom_clients=["web_music", "default", "-tv"])
+            except DownloadCancelled:
+                raise
+            except Exception as _dl_err:
+                _err_low = str(_dl_err).lower()
+                if "403" not in _err_low and "forbidden" not in _err_low:
+                    raise
+                if callable(cancel_check) and cancel_check():
+                    raise DownloadCancelled("Téléchargement annulé avant repli tv_simply")
+                print(f"[yt-dlp] [{video_id}] Erreur 403 — dernier essai anonyme (clients=['tv_simply']) : {url}", flush=True)
+                for _fname in os.listdir(work_dir):
+                    _fpath = os.path.join(work_dir, _fname)
+                    if os.path.isfile(_fpath):
+                        try:
+                            os.remove(_fpath)
+                        except OSError:
+                            pass
+                _tv_opts = {**_base_ydl_opts(cookie_path=None, custom_clients=["tv_simply"]), **dl_opts_fast}
+                with yt_dlp.YoutubeDL(_tv_opts) as _ydl:
+                    _ydl.extract_info(url, download=True)
             _LAST_AUDIO_DL_TS = time.time()
             if callable(cancel_check) and cancel_check():
                 shutil.rmtree(work_dir, ignore_errors=True)
