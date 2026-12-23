@@ -690,6 +690,8 @@ def serve_service_worker():
 
 @app.get("/favicon.ico", include_in_schema=False)
 def serve_favicon():
+    if os.path.isfile("frontend/favicon.ico"):
+        return FileResponse("frontend/favicon.ico", media_type="image/x-icon")
     return FileResponse("frontend/favicon.svg", media_type="image/svg+xml")
 
 

@@ -1,8 +1,11 @@
-const CACHE_NAME = "jellytag-pwa-v146";
+const CACHE_NAME = "jellytag-pwa-v148";
 const PRECACHE_URLS = [
   "/",
   "/static/manifest.json",
-  "/static/favicon.svg"
+  "/static/favicon.svg?v=3",
+  "/favicon.ico?v=3",
+  "/static/icon-192.png",
+  "/static/icon-maskable-192.png"
 ];
 
 self.addEventListener("install", (event) => {
@@ -48,6 +51,9 @@ self.addEventListener("fetch", (event) => {
   // Icônes et manifeste : Cache-First
   if (
     url.pathname.startsWith("/icon-") ||
+    url.pathname.startsWith("/static/icon-") ||
+    url.pathname === "/favicon.ico" ||
+    url.pathname === "/static/favicon.webp" ||
     url.pathname === "/static/favicon.png" ||
     url.pathname === "/static/favicon.svg" ||
     url.pathname === "/static/manifest.json"
