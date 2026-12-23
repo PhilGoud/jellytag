@@ -1,3 +1,7 @@
+![Jellytag Logo](https://i.imgur.com/mrF4YUW.png)
+
+https://i.imgur.com/mrF4YUW.png
+
 # Jellytag
 
 [![Docker Hub](https://img.shields.io/docker/v/philgoud/jellytag?label=Docker%20Hub&logo=docker&color=2496ED)](https://hub.docker.com/r/philgoud/jellytag)
