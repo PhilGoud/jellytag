@@ -1,6 +1,4 @@
-![Jellytag Logo](https://i.imgur.com/mrF4YUW.png)
-
-https://i.imgur.com/mrF4YUW.png
+![Jellytag Logo](https://i.imgur.com/fzPifod.png)
 
 # Jellytag
 
